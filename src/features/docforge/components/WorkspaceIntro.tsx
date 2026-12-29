@@ -1,4 +1,5 @@
 import { Sparkles } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { HISTORY_LIMIT } from "@/config/constants";
 
 interface WorkspaceIntroProps {
@@ -8,15 +9,13 @@ interface WorkspaceIntroProps {
 export function WorkspaceIntro({ activeTemplateName }: WorkspaceIntroProps) {
   return (
     <section className="workspace-intro">
-      <div>
-        <p className="eyebrow">
-          <Sparkles size={13} />
+      <div className="workspace-intro-main">
+        <Badge variant="secondary" className="eyebrow">
+          <Sparkles size={12} aria-hidden="true" />
           PERSONAL DOCUMENT WORKBENCH
-        </p>
+        </Badge>
         <h1>
-          Turn messy AI output
-          <br />
-          <span>into something finished.</span>
+          Turn messy AI output <span>into something finished.</span>
         </h1>
         <p className="lede">
           Paste Markdown, formulas, code, and tables. Clean it up once, then
@@ -24,13 +23,13 @@ export function WorkspaceIntro({ activeTemplateName }: WorkspaceIntroProps) {
         </p>
       </div>
       <div className="intro-meta">
-        <span>LOCAL-FIRST</span>
-        <span>NO ACCOUNT</span>
-        <span>{HISTORY_LIMIT} VERSION HISTORY</span>
+        <Badge variant="outline">LOCAL-FIRST</Badge>
+        <Badge variant="outline">NO ACCOUNT</Badge>
+        <Badge variant="outline">{HISTORY_LIMIT} VERSION HISTORY</Badge>
         {activeTemplateName && (
-          <span title="Active Word style for DOCX export">
+          <Badge variant="outline" title="Active Word style for DOCX export">
             WORD STYLE: {activeTemplateName.toUpperCase()}
-          </span>
+          </Badge>
         )}
       </div>
     </section>

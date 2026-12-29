@@ -17,7 +17,9 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -100,7 +102,11 @@ export function PreviewPane({
   const previewError = preview.error;
   const showInitialSkeleton = useDelayedFlag(
     Boolean(
-      !isLoading && hasContent && !previewHtml && preview.isRendering && !previewError
+      !isLoading &&
+      hasContent &&
+      !previewHtml &&
+      preview.isRendering &&
+      !previewError
     ),
     SKELETON_DELAY_MS
   );
@@ -153,206 +159,211 @@ export function PreviewPane({
   const codeThemeLabel = CODE_THEMES[codeTheme].label;
 
   return (
-    <section
-      id={id}
-      className="pane preview-pane"
-      aria-label={tabbed ? undefined : "Preview"}
-      role={tabbed ? "tabpanel" : undefined}
-      aria-labelledby={tabbed ? tabId : undefined}
-      hidden={hidden}
-    >
-      <div className="pane-head">
-        <div className="pane-title">
-          <BookOpen size={15} aria-hidden="true" />
-          <span>Preview</span>
-          <span className="live-chip">
-            <span />
-            LIVE
-          </span>
-          {editing && <span className="editing-chip">EDITING</span>}
-          {!isLoading && hasContent && preview.isRendering && !editing && (
-            <span className="render-chip" role="status">
-              Updating…
-            </span>
-          )}
-        </div>
-        <div className="pane-tools">
-          {editing ? (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                onMouseDown={event => event.preventDefault()}
-                onClick={commitEdit}
-                aria-label="Done"
-                title="Finish editing and sync changes to Markdown"
-              >
-                <Check size={15} aria-hidden="true" />
-                <span className="tool-label">Done</span>
-              </Button>
+    <Card asChild>
+      <section
+        id={id}
+        className="pane preview-pane"
+        aria-label={tabbed ? undefined : "Preview"}
+        role={tabbed ? "tabpanel" : undefined}
+        aria-labelledby={tabbed ? tabId : undefined}
+        hidden={hidden}
+      >
+        <CardHeader className="pane-head">
+          <CardTitle className="pane-title">
+            <BookOpen size={15} aria-hidden="true" />
+            <span>Preview</span>
+            <Badge variant="secondary" className="live-chip">
+              <span />
+              LIVE
+            </Badge>
+            {editing && <Badge className="editing-chip">EDITING</Badge>}
+            {!isLoading && hasContent && preview.isRendering && !editing && (
+              <Badge variant="outline" className="render-chip" role="status">
+                Updating…
+              </Badge>
+            )}
+          </CardTitle>
+          <CardAction className="pane-tools">
+            {editing ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  onMouseDown={event => event.preventDefault()}
+                  onClick={commitEdit}
+                  aria-label="Done"
+                  title="Finish editing and sync changes to Markdown"
+                >
+                  <Check size={15} aria-hidden="true" />
+                  <span className="tool-label">Done</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onMouseDown={event => event.preventDefault()}
+                  onClick={onCancelEdit}
+                  aria-label="Cancel"
+                  title="Cancel preview editing"
+                >
+                  <X size={15} aria-hidden="true" />
+                  <span className="tool-label">Cancel</span>
+                </Button>
+              </>
+            ) : (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onMouseDown={event => event.preventDefault()}
-                onClick={onCancelEdit}
-                aria-label="Cancel"
-                title="Cancel preview editing"
+                onClick={onBeginEdit}
+                disabled={!canBeginEdit}
+                aria-label="Edit preview"
+                title={
+                  canBeginEdit
+                    ? "Edit the rendered document directly"
+                    : "Add some content to edit the preview"
+                }
               >
-                <X size={15} aria-hidden="true" />
-                <span className="tool-label">Cancel</span>
+                <PenLine size={15} aria-hidden="true" />
+                <span className="tool-label">Edit preview</span>
               </Button>
-            </>
-          ) : (
+            )}
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={onBeginEdit}
-              disabled={!canBeginEdit}
-              aria-label="Edit preview"
+              onClick={onToggleCompatibility}
+              disabled={isLoading || editing}
+              aria-pressed={compatibilityOpen}
+              aria-label={compatibilityLabel}
               title={
-                canBeginEdit
-                  ? "Edit the rendered document directly"
-                  : "Add some content to edit the preview"
+                compatibilityOpen
+                  ? "Back to document preview"
+                  : "Formula compatibility preview"
               }
             >
-              <PenLine size={15} aria-hidden="true" />
-              <span className="tool-label">Edit preview</span>
+              <FlaskConical size={15} aria-hidden="true" />
+              <span className="tool-label">{compatibilityLabel}</span>
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onToggleCompatibility}
-            disabled={isLoading || editing}
-            aria-pressed={compatibilityOpen}
-            aria-label={compatibilityLabel}
-            title={
-              compatibilityOpen
-                ? "Back to document preview"
-                : "Formula compatibility preview"
-            }
-          >
-            <FlaskConical size={15} aria-hidden="true" />
-            <span className="tool-label">{compatibilityLabel}</span>
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isLoading}
-                aria-label={`Code theme: ${codeThemeLabel}`}
-                title="Change code block theme"
-              >
-                <Code2 size={15} aria-hidden="true" />
-                <span className="tool-label">{codeThemeLabel}</span>
-                <ChevronDown size={13} aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" collisionPadding={8}>
-              {(Object.keys(CODE_THEMES) as CodeTheme[]).map(theme => (
-                <DropdownMenuItem
-                  key={theme}
-                  onClick={() => onCodeThemeChange(theme)}
-                >
-                  {CODE_THEMES[theme].label}
-                  {theme === codeTheme && <Check size={13} />}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <span className="paper-label">A4 · 1″ margins</span>
-        </div>
-      </div>
-      <div className="paper-wrap" aria-busy={preview.isRendering || undefined}>
-        {isLoading ? (
-          showLoadingSkeleton ? (
-            <div className="paper paper-skeleton">
-              <SkeletonRegion label="Loading document preview">
-                <Skeleton className="skeleton-heading-line" />
-                <SkeletonText lines={6} />
-                <Skeleton className="skeleton-block" />
-                <SkeletonText lines={3} />
-              </SkeletonRegion>
-            </div>
-          ) : (
-            <div className="paper paper-skeleton" aria-hidden="true" />
-          )
-        ) : compatibilityOpen ? (
-          <CompatibilityPanel content={content} />
-        ) : hasContent ? (
-          previewError ? (
-            <div className="paper preview-error" role="alert">
-              <h2>Preview unavailable</h2>
-              <p>{previewError}</p>
-              <Button type="button" size="sm" onClick={preview.retry}>
-                <RotateCcw size={14} />
-                Try again
-              </Button>
-            </div>
-          ) : previewHtml ? (
-            <article
-              key={editing ? "paper-editing" : "paper-preview"}
-              ref={articleRef}
-              className={`paper${editing ? " paper-editing" : ""}`}
-              contentEditable={editing}
-              suppressContentEditableWarning
-              spellCheck={editing ? false : undefined}
-              aria-label={
-                editing
-                  ? "Editable document preview. Changes sync to Markdown when you finish."
-                  : undefined
-              }
-              onBlur={editing ? handleBlur : undefined}
-              onKeyDown={editing ? handleKeyDown : undefined}
-              onPaste={editing ? handlePaste : undefined}
-              onDrop={editing ? handleDrop : undefined}
-              dangerouslySetInnerHTML={{ __html: previewHtml }}
-            />
-          ) : showInitialSkeleton ? (
-            <div className="paper paper-skeleton">
-              <SkeletonRegion label="Rendering document preview">
-                <Skeleton className="skeleton-heading-line" />
-                <SkeletonText lines={6} />
-                <Skeleton className="skeleton-block" />
-                <SkeletonText lines={3} />
-              </SkeletonRegion>
-            </div>
-          ) : (
-            <div className="paper paper-skeleton" aria-hidden="true" />
-          )
-        ) : (
-          <article className="paper empty-paper">
-            <div className="empty-state">
-              <div className="empty-icon">
-                <WandSparkles size={20} />
-              </div>
-              <h2>Your document will appear here</h2>
-              <p>
-                Start by pasting Markdown, apply a template, or load the starter
-                sample to see the formatter in action.
-              </p>
-              <div className="empty-actions">
-                <Button type="button" size="sm" onClick={onApplySample}>
-                  Load sample
-                </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
+                  variant="ghost"
                   size="sm"
-                  variant="outline"
-                  onClick={onOpenTemplates}
+                  disabled={isLoading}
+                  aria-label={`Code theme: ${codeThemeLabel}`}
+                  title="Change code block theme"
                 >
-                  Browse templates
+                  <Code2 size={15} aria-hidden="true" />
+                  <span className="tool-label">{codeThemeLabel}</span>
+                  <ChevronDown size={13} aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" collisionPadding={8}>
+                {(Object.keys(CODE_THEMES) as CodeTheme[]).map(theme => (
+                  <DropdownMenuItem
+                    key={theme}
+                    onClick={() => onCodeThemeChange(theme)}
+                  >
+                    {CODE_THEMES[theme].label}
+                    {theme === codeTheme && <Check size={13} />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <span className="paper-label">A4 · 1″ margins</span>
+          </CardAction>
+        </CardHeader>
+        <div
+          className="paper-wrap"
+          aria-busy={preview.isRendering || undefined}
+        >
+          {isLoading ? (
+            showLoadingSkeleton ? (
+              <div className="paper paper-skeleton">
+                <SkeletonRegion label="Loading document preview">
+                  <Skeleton className="skeleton-heading-line" />
+                  <SkeletonText lines={6} />
+                  <Skeleton className="skeleton-block" />
+                  <SkeletonText lines={3} />
+                </SkeletonRegion>
+              </div>
+            ) : (
+              <div className="paper paper-skeleton" aria-hidden="true" />
+            )
+          ) : compatibilityOpen ? (
+            <CompatibilityPanel content={content} />
+          ) : hasContent ? (
+            previewError ? (
+              <div className="paper preview-error" role="alert">
+                <h2>Preview unavailable</h2>
+                <p>{previewError}</p>
+                <Button type="button" size="sm" onClick={preview.retry}>
+                  <RotateCcw size={14} />
+                  Try again
                 </Button>
               </div>
-            </div>
-          </article>
-        )}
-      </div>
-    </section>
+            ) : previewHtml ? (
+              <article
+                key={editing ? "paper-editing" : "paper-preview"}
+                ref={articleRef}
+                className={`paper${editing ? " paper-editing" : ""}`}
+                contentEditable={editing}
+                suppressContentEditableWarning
+                spellCheck={editing ? false : undefined}
+                aria-label={
+                  editing
+                    ? "Editable document preview. Changes sync to Markdown when you finish."
+                    : undefined
+                }
+                onBlur={editing ? handleBlur : undefined}
+                onKeyDown={editing ? handleKeyDown : undefined}
+                onPaste={editing ? handlePaste : undefined}
+                onDrop={editing ? handleDrop : undefined}
+                dangerouslySetInnerHTML={{ __html: previewHtml }}
+              />
+            ) : showInitialSkeleton ? (
+              <div className="paper paper-skeleton">
+                <SkeletonRegion label="Rendering document preview">
+                  <Skeleton className="skeleton-heading-line" />
+                  <SkeletonText lines={6} />
+                  <Skeleton className="skeleton-block" />
+                  <SkeletonText lines={3} />
+                </SkeletonRegion>
+              </div>
+            ) : (
+              <div className="paper paper-skeleton" aria-hidden="true" />
+            )
+          ) : (
+            <article className="paper empty-paper">
+              <div className="empty-state">
+                <div className="empty-icon">
+                  <WandSparkles size={20} />
+                </div>
+                <h2>Your document will appear here</h2>
+                <p>
+                  Start by pasting Markdown, apply a template, or load the
+                  starter sample to see the formatter in action.
+                </p>
+                <div className="empty-actions">
+                  <Button type="button" size="sm" onClick={onApplySample}>
+                    Load sample
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onOpenTemplates}
+                  >
+                    Browse templates
+                  </Button>
+                </div>
+              </div>
+            </article>
+          )}
+        </div>
+      </section>
+    </Card>
   );
 }

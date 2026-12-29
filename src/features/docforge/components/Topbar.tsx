@@ -12,6 +12,7 @@ import {
   Sun,
   WandSparkles,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -133,7 +134,9 @@ export function Topbar({
           <WandSparkles size={15} />
         </div>
         <span className="brand-name">{appConfig.name}</span>
-        <span className="version">BETA</span>
+        <Badge variant="secondary" className="version">
+          BETA
+        </Badge>
       </div>
       {compactHeader ? (
         <div className="top-actions top-actions--compact">
@@ -235,11 +238,13 @@ export function Topbar({
             <DropdownMenuContent align="end" collisionPadding={8}>
               <DropdownMenuItem onClick={runExportAction(onExportDocx)}>
                 <FileText size={15} />
-                Export DOCX <span className="shortcut">{shortcutLabel("D")}</span>
+                Export DOCX{" "}
+                <span className="shortcut">{shortcutLabel("D")}</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={runExportAction(onExportPdf)}>
                 <BookOpen size={15} />
-                Export PDF <span className="shortcut">{shortcutLabel("P")}</span>
+                Export PDF{" "}
+                <span className="shortcut">{shortcutLabel("P")}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
