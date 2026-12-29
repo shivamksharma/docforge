@@ -8,7 +8,7 @@
  * localStorage), so measurements cannot leak between viewports.
  *
  * Covers the required viewports (phones portrait + landscape, tablets, laptop,
- * desktop, ultrawide), 200% / 400% reflow-zoom equivalents, first-run and
+ * desktop, ultrawide), 200% / 400% reflow-zoom equivalents, initial workspace and
  * workspace layout probes, topbar compact/full modes, pane tab accessibility,
  * preview render + scroll wrappers, touch edit, History sheet, Templates and
  * Export DOCX dialogs (geometry, targets, text, inputs, focus trap, scroll
@@ -1104,9 +1104,6 @@ async function waitPreviewReady(page, heading = "Responsive audit") {
 }
 
 async function createFirstDocument(page) {
-  await clickByText(page, "button", "Create your first document", {
-    timeout: 10000,
-  });
   await page.waitForSelector("textarea.editor", { timeout: 10000 });
   await waitForSaved(page);
 }
@@ -1454,34 +1451,37 @@ function checkHeaderGeometry(fails, label, topbar, spec, exp) {
   }
 }
 
-async function auditFirstRun(page, fails, spec, exp) {
-  await page.waitForSelector(".first-run", { timeout: 10000 });
+async function auditInitialWorkspace(page, fails, spec, exp) {
+  await page.waitForSelector("textarea.editor", { timeout: 10000 });
+  await waitForSaved(page);
   await waitAnimations(page);
   const layout = await page.evaluate(pageLayoutProbe);
-  checkLayoutProbe(fails, "first-run layout", layout, spec, exp);
+  checkLayoutProbe(fails, "initial workspace layout", layout, spec, exp);
   const hit = await page.evaluate(
     pageHitTestAll,
-    ".first-run button:not([disabled]), header.topbar button:not([disabled])"
+    ".workspace button:not([disabled]), header.topbar button:not([disabled])"
   );
-  checkHitTests(fails, "first-run buttons reachable", hit, { minCount: 3 });
+  checkHitTests(fails, "initial workspace buttons reachable", hit, {
+    minCount: 3,
+  });
   checkInteractiveAudit(
     fails,
-    "first-run targets",
+    "initial workspace targets",
     await page.evaluate(pageAuditInteractives, "body")
   );
   checkTextAudit(
     fails,
-    "first-run text",
+    "initial workspace text",
     await page.evaluate(pageAuditText, "body")
   );
   checkInputsAudit(
     fails,
-    "first-run inputs",
+    "initial workspace inputs",
     await page.evaluate(pageProbeInputs, "body")
   );
   checkHeaderGeometry(
     fails,
-    "first-run topbar",
+    "initial workspace topbar",
     await page.evaluate(pageProbeTopbar),
     spec,
     exp
@@ -1490,9 +1490,9 @@ async function auditFirstRun(page, fails, spec, exp) {
   check(
     fails,
     skel.count === 0,
-    `first-run idle: expected 0 skeletons, found ${skel.count} (${skel.regionLabels.join(", ")})`
+    `initial workspace idle: expected 0 skeletons, found ${skel.count} (${skel.regionLabels.join(", ")})`
   );
-  check(fails, skel.topbar, "first-run: static topbar missing");
+  check(fails, skel.topbar, "initial workspace: static topbar missing");
 }
 
 async function auditWorkspace(page, fails, spec, exp) {
@@ -3056,7 +3056,7 @@ async function auditRealtimeSync(browser, baseUrl, artifacts) {
       hasTouch: true,
     });
     await pageA.goto(baseUrl, { waitUntil: "domcontentloaded" });
-    await pageA.waitForSelector(".first-run", { timeout: 12000 });
+    await pageA.waitForSelector("textarea.editor", { timeout: 12000 });
     await createFirstDocument(pageA);
     await setEditorValue(pageA, "# Realtime A\n\nInitial body");
     await waitForSaved(pageA);
@@ -3147,7 +3147,7 @@ async function auditReducedMotion(browser, baseUrl, artifacts) {
       { name: "prefers-reduced-motion", value: "reduce" },
     ]);
     await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".first-run", { timeout: 12000 });
+    await page.waitForSelector("textarea.editor", { timeout: 12000 });
     const matches = await page.evaluate(() =>
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
@@ -3270,12 +3270,12 @@ async function auditViewport(browser, baseUrl, spec, artifacts) {
       hasTouch: Boolean(spec.touch),
     });
     await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".first-run", { timeout: 12000 });
+    await page.waitForSelector("textarea.editor", { timeout: 12000 });
 
     await runSection(
       fails,
-      "first-run",
-      () => auditFirstRun(page, fails, spec, exp),
+      "initial workspace",
+      () => auditInitialWorkspace(page, fails, spec, exp),
       page
     );
     await runSection(

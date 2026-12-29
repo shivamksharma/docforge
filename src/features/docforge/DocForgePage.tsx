@@ -37,7 +37,6 @@ import { AppError, getUserErrorMessage } from "@/utils/errors";
 import { logger } from "@/utils/logger";
 import { DocumentLibrary } from "./components/DocumentLibrary";
 import { ExportDialog } from "./components/ExportDialog";
-import { FirstRunView } from "./components/FirstRunView";
 import { HistoryDrawer } from "./components/HistoryDrawer";
 import { PreviewPane } from "./components/PreviewPane";
 import { SourcePane } from "./components/SourcePane";
@@ -73,6 +72,7 @@ export default function DocForgePage() {
   const activeDocPref = usePreferenceState("activeDocumentId");
   const activeDocId = activeDocPref.value ?? null;
   const observedActiveDocId = activeDocPref.observedValue ?? null;
+  const activeDocPrefLoading = activeDocPref.isLoading;
   const setActiveDocIdPreference = activeDocPref.setValue;
 
   const {
@@ -123,12 +123,7 @@ export default function DocForgePage() {
     !activeDocumentLoading &&
     activeDocument === null &&
     !activeDocumentError;
-  const showingFirstRun =
-    dbStatus === "ready" &&
-    documents !== undefined &&
-    documents.total === 0 &&
-    activeDocId === null;
-  const contentLoading = !showingFirstRun && !isDocReady;
+  const contentLoading = !isDocReady;
 
   const preview = useMarkdownPreview(isDocReady ? content : "", codeTheme);
   const showPaneSkeleton = useDelayedFlag(contentLoading, SKELETON_DELAY_MS);
@@ -164,6 +159,53 @@ export default function DocForgePage() {
   const autoSelectBlockedRef = useRef(false);
   const [printNonce, setPrintNonce] = useState(0);
   const printPendingRef = useRef(false);
+  const [autoCreateError, setAutoCreateError] = useState<unknown>(null);
+  const autoCreatingRef = useRef(false);
+
+  // ---- Workspace bootstrap: always keep one open document ----------------
+  const ensureWorkspaceDocument = useCallback(async () => {
+    if (!repositories || autoCreatingRef.current) return;
+    autoCreatingRef.current = true;
+    try {
+      const { document } = await repositories.documents.ensureDocument();
+      setAutoCreateError(null);
+      try {
+        await setActiveDocIdPreference(document.id);
+      } catch (error) {
+        logger.error("Default document could not be selected", error);
+        toast.error(
+          getUserErrorMessage(error, "Could not open your document.")
+        );
+      }
+    } catch (error) {
+      setAutoCreateError(error);
+      logger.error("Could not create the default document", error);
+      toast.error(
+        getUserErrorMessage(error, "Could not create a new document.")
+      );
+    } finally {
+      autoCreatingRef.current = false;
+    }
+  }, [repositories, setActiveDocIdPreference]);
+
+  useEffect(() => {
+    if (dbStatus !== "ready" || !documents || activeDocPrefLoading) return;
+    if (documents.total > 0) {
+      if (autoCreateError !== null) setAutoCreateError(null);
+      return;
+    }
+    if (activeDocId !== null || observedActiveDocId !== null) return;
+    if (autoCreateError !== null) return;
+    void ensureWorkspaceDocument();
+  }, [
+    dbStatus,
+    documents,
+    activeDocPrefLoading,
+    activeDocId,
+    observedActiveDocId,
+    autoCreateError,
+    ensureWorkspaceDocument,
+  ]);
 
   // ---- Active document selection repair -----------------------------------
   useEffect(() => {
@@ -729,6 +771,13 @@ export default function DocForgePage() {
         "DocForge couldn’t open its local database. Check that IndexedDB is available in this browser, then try again."
       )
     : null;
+  const autoCreateErrorText =
+    autoCreateError !== null
+      ? getUserErrorMessage(
+          autoCreateError,
+          "DocForge couldn’t create a blank document in this browser."
+        )
+      : null;
   const showMissingDocError =
     activeDocumentMissing && fallbackBlockedId === activeDocId;
 
@@ -760,16 +809,20 @@ export default function DocForgePage() {
               </Button>
             </div>
           </section>
-        ) : showingFirstRun ? (
-          <ErrorBoundary area="First run" resetKey={dbStatus}>
-            <FirstRunView
-              creating={creating}
-              canOpenTemplates={dbStatus === "ready"}
-              onCreateBlank={() => void handleCreateDocument("blank")}
-              onCreateSample={() => void handleCreateDocument("sample")}
-              onOpenTemplates={openTemplates}
-            />
-          </ErrorBoundary>
+        ) : autoCreateError !== null && (documents?.total ?? 0) === 0 ? (
+          <section className="data-error" role="alert">
+            <AlertTriangle size={26} />
+            <h2>Could not create a new document</h2>
+            <p>
+              {autoCreateErrorText ??
+                "DocForge couldn’t create a blank document in this browser. Try again."}
+            </p>
+            <div className="data-error-actions">
+              <Button type="button" onClick={() => setAutoCreateError(null)}>
+                Try again
+              </Button>
+            </div>
+          </section>
         ) : (
           <>
             <WorkspaceIntro activeTemplateName={activeDocxTemplateName} />

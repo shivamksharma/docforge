@@ -424,14 +424,14 @@ async function openHeaderMenu(page, itemLabel) {
   });
 }
 
-async function createFirstDocument(page) {
-  await page.waitForSelector("#first-run-heading");
-  await clickByText(page, "button", "Create your first document");
+async function openWorkspace(page) {
   await page.waitForSelector("textarea.editor");
-  await waitFor("library to list the created document", () =>
+  await waitFor("default document listed and saved", () =>
     page.evaluate(
       () =>
         document.querySelectorAll(".doc-item").length === 1 &&
+        document.querySelector(".doc-title")?.textContent?.trim() ===
+          "Untitled document" &&
         document.querySelector(".saved")?.textContent?.includes("Saved locally")
     )
   );
@@ -570,35 +570,25 @@ function flow(name, fn) {
 }
 
 flow(
-  "first-run empty state → create → keyboard typing, 400ms autosave debounce → reload persists IndexedDB doc",
+  "home workspace auto-opens a default document → keyboard typing, 400ms autosave debounce → reload persists IndexedDB doc",
   async ({ page }) => {
-    await page.waitForSelector("#first-run-heading");
-    assert.equal(
-      await textOf(page, "#first-run-heading"),
-      "Turn Markdown into a finished document"
-    );
-    // Shell chrome renders immediately; no skeleton regions remain once idle.
+    await openWorkspace(page);
+    // The home route opens directly into the editor workspace; there is no
+    // separate first-run/onboarding screen.
+    assert.equal(await page.$("#first-run-heading"), null);
+    assert.equal(await page.$(".first-run"), null);
     assert.equal(await page.$$eval(".topbar", els => els.length), 1);
+    assert.ok((await textOf(page, ".workspace-intro h1")).includes("Turn messy AI output"));
     assert.equal(
       await page.$$eval('[data-slot="skeleton-region"]', els => els.length),
       0
     );
-    // First-run actions are real buttons.
-    const actionLabels = await page.$$eval(".first-run button", els =>
-      els.map(el => (el.textContent ?? "").replace(/\s+/g, " ").trim())
-    );
-    assert.ok(
-      actionLabels.some(label => label.includes("Create your first document"))
-    );
-    assert.ok(
-      actionLabels.some(label => label.includes("Start from the sample"))
-    );
-    assert.ok(
-      actionLabels.some(label => label.includes("Or start from a template"))
-    );
-    assert.equal(await page.$("textarea.editor"), null);
+    assert.equal(await page.$$eval(".doc-item", els => els.length), 1);
+    assert.equal(await textOf(page, ".doc-title"), "Untitled document");
+    assert.equal(await editorValue(page), "");
+    await waitForText(page, ".paper", "Your document will appear here");
 
-    // Header buttons: History/Export disabled without a document, Templates enabled.
+    // Header actions are usable immediately because a document is open.
     const headerButtons = await page.$$eval("header button", els =>
       els.map(el => ({
         label: `${(el.textContent ?? "").trim()} ${el.getAttribute("aria-label") ?? ""}`,
@@ -607,11 +597,11 @@ flow(
     );
     assert.equal(
       headerButtons.find(b => b.label.includes("History"))?.disabled,
-      true
+      false
     );
     assert.equal(
       headerButtons.find(b => b.label.includes("Export"))?.disabled,
-      true
+      false
     );
     assert.equal(
       headerButtons.find(b => b.label.includes("Templates"))?.disabled,
@@ -632,15 +622,6 @@ flow(
       storageState.databases.includes("docforge-db"),
       `expected IndexedDB "docforge-db", found ${storageState.databases.join(", ")}`
     );
-
-    // Create the first document.
-    await clickByText(page, "button", "Create your first document");
-    await page.waitForSelector("textarea.editor");
-    await waitForSaved(page);
-    assert.equal(await page.$$eval(".doc-item", els => els.length), 1);
-    assert.equal(await textOf(page, ".doc-title"), "Untitled document");
-    assert.equal(await editorValue(page), "");
-    await waitForText(page, ".paper", "Your document will appear here");
 
     // Real keyboard typing: UI updates instantly, status turns pending, and the
     // write lands only after the 400ms debounce window.
@@ -674,11 +655,10 @@ flow(
 );
 
 flow(
-  "first-run sample button creates a real template-backed document",
+  "default blank document loads the built-in sample as a template-backed document",
   async ({ page }) => {
-    await page.waitForSelector("#first-run-heading");
-    await clickByText(page, "button", "Start from the sample");
-    await page.waitForSelector("textarea.editor");
+    await openWorkspace(page);
+    await clickByText(page, "button", "Load sample");
     await waitForEditorContains(page, "# The hidden cost of context switching");
     await waitForPreviewHeading(page, "The hidden cost of context switching");
     await waitForText(page, ".paper", "Three signals worth watching");
@@ -687,10 +667,7 @@ flow(
       async () => (await page.$$eval(".paper .katex", els => els.length)) > 0,
       { timeout: 10_000 }
     );
-    assert.equal(
-      await textOf(page, ".doc-title"),
-      "The hidden cost of context switching"
-    );
+    assert.equal(await textOf(page, ".doc-title"), "Untitled document");
 
     // History shows the template snapshot as current.
     await clickByText(page, "header button", "History");
@@ -738,7 +715,7 @@ flow(
 flow(
   "preview sanitization, KaTeX lazy-load + malformed math errors, compatibility panel, code theme persistence",
   async ({ page }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     const initialResources = await resourceNames(page);
     assertNoResource(
       initialResources,
@@ -893,7 +870,7 @@ flow(
 flow(
   "preview edit round-trip: Done commits, Escape cancels, blur commits, survives reload",
   async ({ page }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await setEditor(page, "# Original\n\nBody text");
     await waitForSaved(page);
     await waitForPreviewHeading(page, "Original");
@@ -963,7 +940,7 @@ flow(
       // when permissions are overridden; without it writeText is denied.
       "clipboard-sanitized-write",
     ]);
-    await createFirstDocument(page);
+    await openWorkspace(page);
     const original = "# Keep safe\n\nImportant text";
     await setEditor(page, original);
     await waitForSaved(page);
@@ -1057,7 +1034,7 @@ flow(
 flow(
   "history: autosave snapshot, manual promotion, no-op notice, live restore and reload",
   async ({ page }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await setEditor(page, "# Draft one\n\nAlpha");
     await waitForSaved(page);
 
@@ -1175,7 +1152,7 @@ flow(
 flow(
   "DOCX export: lazy chunks, sanitized filename, real ZIP with table/merged cell/OMML/styles",
   async ({ page, downloadsDir }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await mkdir(downloadsDir, { recursive: true });
     const content = [
       "# Quarterly report",
@@ -1288,7 +1265,7 @@ flow(
 flow(
   "DOCX template upload: reject invalid, parse font, persist across reload, apply font on export, remove",
   async ({ page, context, downloadsDir }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await mkdir(downloadsDir, { recursive: true });
     await setEditor(page, "# Styled document\n\nBody with **bold** text.");
     await waitForSaved(page);
@@ -1465,7 +1442,7 @@ flow(
 flow(
   "templates: validation, save current doc, persist across reload, apply, delete with confirm",
   async ({ page }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await setEditor(page, "# Saved source\n\nTemplate body");
     await waitForSaved(page);
     await waitForPreviewHeading(page, "Saved source");
@@ -1639,7 +1616,7 @@ flow(
 flow(
   "realtime across two real tabs: live content, live history, live library, theme sync + reload persistence",
   async ({ context, page: pageA, errors }) => {
-    await createFirstDocument(pageA);
+    await openWorkspace(pageA);
     trace("doc created in tab A");
     await setEditor(pageA, "# Shared draft\n\nFrom tab A");
     await waitForSaved(pageA);
@@ -1849,7 +1826,7 @@ flow(
 flow(
   "keyboard shortcuts: Ctrl+D export, Ctrl+P print, Ctrl+Enter manual version, ignored behind modals",
   async ({ page }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await setEditor(page, "# Shortcut doc\n\nBody");
     await waitForSaved(page);
     await page.evaluate(() => {
@@ -1906,7 +1883,7 @@ flow(
 flow(
   "PDF/print: hides app chrome, forces light paper palette in dark mode, obeys A4 @page",
   async ({ page, downloadsDir }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await mkdir(downloadsDir, { recursive: true });
     const content = [
       "# Print check",
@@ -2067,7 +2044,7 @@ flow(
 flow(
   "multi-document library: flush pending edit on switch, rename, delete cascade, active fallback",
   async ({ page }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await setEditor(page, "# Project plan\n\nAlpha");
     await waitForSaved(page);
     await waitForPreviewHeading(page, "Project plan");
@@ -2137,7 +2114,7 @@ flow(
 flow(
   "library pagination: 23 documents show 20 then 'Show more (3)'",
   async ({ page }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     for (let count = 2; count <= 23; count += 1) {
       await clickByText(page, ".library-head button", "New document");
       await waitFor(
@@ -2181,7 +2158,7 @@ flow(
 flow(
   "accessibility: accessible names, labelled fields, dialog focus trap + focus restore",
   async ({ page }) => {
-    await createFirstDocument(page);
+    await openWorkspace(page);
     await setEditor(
       page,
       "# Accessible doc\n\n[Safe link](https://example.com)"

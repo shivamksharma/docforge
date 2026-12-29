@@ -1,49 +1,97 @@
 # DocForge
 
-DocForge is a local-first document workbench that turns Markdown, LaTeX, code, and tables into polished, export-ready documents.
+**Turn Markdown, LaTeX math, code, and tables into polished DOCX and PDF documents — entirely in your browser.**
+
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#license)
+
+![DocForge — local-first Markdown to DOCX editor](public/og-image.png)
+
+DocForge is a local-first document workbench for technical writing and AI-generated Markdown. Write or paste Markdown, preview formulas, code, and tables live, then export to Word (`.docx`) or PDF. Documents, templates, preferences, and version history stay in your browser's IndexedDB — no account and no backend required.
+
+## Table of Contents
+
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Quick Start](#quick-start)
+- [Configuration](#configuration)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Scripts](#scripts)
+- [Project Structure](#project-structure)
+- [Architecture](#architecture)
+- [Testing and Audits](#testing-and-audits)
+- [Deployment](#deployment)
+- [Privacy and Security](#privacy-and-security)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Features
 
-- Markdown editor with live, sanitized preview
-- Two-way preview editing (edit the rendered document and sync it back to Markdown)
-- LaTeX/math rendering (inline and block) with explicit errors for malformed formulas
-- Native DOCX export with tables, merged cells, nested lists, shaded code, and editable Word math (OMML)
-- PDF export via the browser print dialog
-- DOCX template styles: upload a `.docx` to read its default font and apply it on export
-- Built-in and user-saved Markdown templates
-- Multi-document library with rename/delete, pagination, and 20-version history with restore
-- Debounced autosave (400 ms) with inline error recovery
-- Local-first persistence in IndexedDB (Dexie), with realtime cross-tab sync
-- Light/dark theme persisted across reloads and tabs
+### Editor and preview
 
-## Tech stack
+- Live Markdown editor with a sanitized HTML preview (`marked`)
+- Two-way preview editing: edit the rendered document and sync changes back to Markdown
+- Inline (`$...$`) and block (`$$...$$`) LaTeX math via KaTeX, with explicit errors for malformed formulas
+- Code blocks with paper, ink, and dusk themes; tables, blockquotes, nested lists, and links
+- Compatibility panel highlighting unsupported Markdown constructs before export
+- Starter sample and built-in Markdown templates (scientific notes, equations, structured documents)
 
-- React 19 + TypeScript
-- Vite 7
-- Tailwind CSS 4 + Radix UI primitives
-- Dexie (IndexedDB) + Zod (runtime validation)
-- `docx`, `marked`, `katex`, `jszip` (loaded on demand)
-- Vitest + `happy-dom` for unit and DOM flows; `puppeteer-core` + local Chromium for real-browser E2E and WCAG contrast audits
+### Export
 
-## Getting started
+- Native DOCX export using `docx`, including headings, tables and merged cells, nested lists, shaded code blocks, and editable Word equations (OMML)
+- DOCX style templates: upload a `.docx` to read its default font and apply it on export (raw file bytes are not stored)
+- PDF export through the browser print dialog with a print-optimized layout
+- Heavy export and math libraries (`docx`, `jszip`, `katex`) are lazily loaded only when needed
+
+### Workspace and persistence
+
+- Home route opens directly into the editor workspace with a default “Untitled document”
+- Multi-document library with create, switch, rename, delete, and pagination
+- 400 ms debounced autosave with inline error recovery and retry
+- Version history capped at 20 snapshots per document, including manual snapshots, restore, and autosave coalescing
+- Local-first storage in IndexedDB via Dexie, with realtime cross-tab synchronization
+- Light and dark theme persisted across reloads and tabs
+- One-time idempotent migration from legacy `localStorage` history, templates, and theme
+- Responsive layout with mobile Source/Preview tab switching and accessible dialogs
+
+## Tech Stack
+
+| Layer              | Technology                                                                  |
+| ------------------ | --------------------------------------------------------------------------- |
+| UI                 | React 19, TypeScript 5.6, Tailwind CSS 4, Radix UI primitives, lucide-react |
+| Build              | Vite 7, `@vitejs/plugin-react`, `@tailwindcss/vite`                         |
+| Storage            | IndexedDB (Dexie 4), Zod runtime validation                                 |
+| Documents and math | `docx`, `marked`, `katex`, `jszip`                                          |
+| Quality            | ESLint 9, Prettier 3, Vitest 4 + `happy-dom`, `puppeteer-core`              |
+| Optional services  | Firebase web SDK (disabled by default), analytics/SEO configuration         |
+
+## Quick Start
 
 ### Prerequisites
 
-- Node.js 20.19+ (or 22.12+)
-- npm
-- A Chromium or Chrome binary for `test:e2e` and `test:contrast`. The runner looks at `CHROME_PATH`, `PUPPETEER_EXECUTABLE_PATH`, Playwright's browser cache (`chromium-*`), then common system locations. If none is found, set `CHROME_PATH=/path/to/chrome`.
+- **Node.js 20.19+** (or 22.12+)
+- **npm**
+- **Chromium or Chrome** for `npm run build` (static prerendering), `npm run test:e2e`, and `npm run test:contrast`
 
-### Install
+The browser scripts look for an executable via `CHROME_PATH`, `PUPPETEER_EXECUTABLE_PATH`, Playwright's browser cache (`chromium-*`), then common system paths. If none is found, set it explicitly:
 
 ```bash
-npm install
+export CHROME_PATH=/path/to/chrome
 ```
 
-### Development
+### Install and run
 
 ```bash
+git clone <your-repository-url>
+cd docforge
+npm install
 npm run dev
 ```
+
+Vite starts on [http://localhost:3000](http://localhost:3000).
 
 ### Production build
 
@@ -52,127 +100,247 @@ npm run build
 npm run preview
 ```
 
-## Scripts
+`npm run build` runs TypeScript checking, builds the Vite bundle into `dist/`, generates SEO files (`robots.txt`, `sitemap.xml`, `llms.txt`), and prerenders the marketing routes plus `404.html`.
 
-| Command                 | Description                                                |
-| ----------------------- | ---------------------------------------------------------- |
-| `npm run dev`           | Start the Vite development server                          |
-| `npm run build`         | Type-check and create a production build in `dist/`        |
-| `npm run preview`       | Preview the production build locally                       |
-| `npm run lint`          | Run ESLint                                                 |
-| `npm run typecheck`     | Run TypeScript type checking                               |
-| `npm run test`          | Run unit and DOM-flow tests with Vitest                    |
-| `npm run test:watch`    | Run Vitest in watch mode                                   |
-| `npm run test:e2e`      | Build, then run 15 real-browser E2E flows in Chromium      |
-| `npm run test:contrast` | Build, then audit WCAG 2.1 AA text contrast in both themes |
-| `npm run format`        | Format source files with Prettier                          |
-| `npm run format:check`  | Check formatting with Prettier                             |
+## Configuration
 
-Both real-browser commands serve the production build through `vite preview` on a random free `127.0.0.1` port and stop it afterwards, so they never conflict with a running dev server or another preview. `node scripts/e2e.mjs --filter=history` runs matching flows only; `E2E_TRACE=1` logs step-by-step progress. E2E failures save a screenshot under the OS temp directory. Neither command makes network requests beyond the local preview server.
-
-## Project structure
-
-```text
-index.html                   # Vite HTML entry point (pre-paint theme mirror read)
-public/
-  favicon.svg
-scripts/
-  e2e.mjs                    # 15 real-browser end-to-end flows
-  contrast-audit.mjs         # Real-browser WCAG AA contrast audit
-  lib/harness.mjs            # Chromium discovery, preview server, Puppeteer launch
-src/
-  main.tsx                   # Application entry point
-  App.tsx                    # Error boundary + providers + page
-  index.css                  # Tailwind entry, design tokens, print/skeleton styles
-  components/
-    ErrorBoundary.tsx        # Scoped error boundaries with recovery UI
-    ui/                      # Reusable primitives (button, dialog, sheet, skeleton, ...)
-  config/
-    constants.ts             # Limits, storage keys, autosave/skeleton timings
-    env.ts                   # Typed Vite environment configuration
-    templates.ts             # Built-in template registry
-  features/
-    docforge/
-      DocForgePage.tsx       # Feature composition root / orchestration
-      constants.ts           # Code-block themes
-      components/            # Source pane, preview, library, history, dialogs, topbar
-      hooks/                 # Live data, autosave, preview, DOCX export/templates
-      utils/
-        conversion.ts        # Markdown/LaTeX to DOCX conversion (lazy loaded)
-        markdown.ts          # Sanitized Markdown preview + HTML to Markdown
-        mathRenderer.ts      # Lazy KaTeX integration
-        format.ts            # Timestamps, byte sizes, version labels
-  hooks/                     # Shared hooks (repo query, delayed flag, IME composition)
-  services/
-    db.ts                    # Dexie schema + versioned migrations
-    migrations.ts            # Legacy localStorage migration + built-in template seeding
-    realtime.ts              # BroadcastChannel + storage-event sync bus
-    repositoryService.ts     # Repository wiring/bootstrap
-    repositories/            # Typed repository interfaces + IndexedDB implementations
-    validation.ts            # Zod schemas + repair/normalization helpers
-    docxExport.ts            # Template parsing/validation + DOCX export/download
-  state/
-    RepositoriesContext.tsx  # Database bootstrap status + repository injection
-    ThemeContext.tsx         # Theme state, persistence, cross-tab sync, rollback
-  types/
-    docforge.ts              # Shared feature types
-  utils/                     # Errors, logger, clipboard, download, text, ids
-```
-
-## Architecture notes
-
-- **Single source of truth:** all documents, versions, templates, and preferences live in IndexedDB (`docforge` database) behind typed repository interfaces in `src/services/repositories`. Feature code never touches Dexie directly, so a remote adapter can be added later without changing UI code.
-- **IndexedDB schema** (`documents`, `documentVersions`, `templates`, `preferences`, `meta`) is versioned and migrated in `src/services/db.ts` / `migrations.ts`. A one-time, idempotent migration imports legacy `localStorage` history/templates/theme, then removes the legacy keys.
-- **`localStorage` is intentionally thin:** it only stores a `theme` mirror for the pre-paint script in `index.html` and a `${prefix}:storage-version` marker. IndexedDB remains authoritative.
-- **Realtime:** repositories combine Dexie `liveQuery` with a `BroadcastChannel` bus (and a `storage`-event fallback) so tabs converge immediately. Mutations are validated with Zod; corrupted records are ignored/repaired and surfaced instead of crashing the app.
-- **Autosave:** 400 ms debounce with instant local UI updates. Autosave snapshots coalesce within 10 s, history is capped at 20 versions, and pending edits flush on document switch, unmount, `pagehide`, and `visibilitychange`. Save failures keep the draft, show an inline error with retry, and surface a toast.
-- **Loading UX:** the shell, header, toolbar, and buttons render immediately. Only data-dependent regions use the reusable `Skeleton` primitives in `src/components/ui/skeleton.tsx`, delayed by 100 ms and animated unless `prefers-reduced-motion` is set.
-- **Security:** Markdown preview escapes raw HTML, rejects unsafe link/image protocols (`javascript:`, `data:`, `vbscript:`), and renders malformed math as explicit errors. DOCX template uploads are size/type checked and inspected with zip-entry, compression-ratio, and expanded-size limits before parsing. Nothing is rendered through `dangerouslySetInnerHTML` without sanitization.
-- **Bundle splitting:** the DOCX converter (`docx`), `jszip`, and KaTeX are dynamically imported only when needed (export/upload, or when formulas are present).
-- **Logging:** application code logs through `src/utils/logger.ts`, which is silent in production builds.
-- `src/config/env.ts` is the single place that reads Vite environment variables.
-
-## Environment variables
-
-No environment variables are required for the default local-first setup.
-
-For production SEO/search-console/analytics setup (canonical site URL, GSC/Bing verification, optional Clarity/GA), see [`README-SEO.md`](./README-SEO.md) and [`.env.example`](./.env.example).
-
-| Variable              | Default    | Description                              |
-| --------------------- | ---------- | ---------------------------------------- |
-| `VITE_APP_NAME`       | `docforge` | Brand name shown in the workspace header |
-| `VITE_STORAGE_PREFIX` | `docforge` | Prefix for storage keys and channels     |
-
-Copy `.env.example` to `.env.local` to override locally. Only `VITE_*` variables are exposed to client code, and they are included in the production bundle — never put secrets in them.
-
-## Testing
+No environment variables are required for default local-first use. Copy `.env.example` to `.env.local` to override settings:
 
 ```bash
-npm run test           # Vitest + happy-dom: 16 files, 159 tests
-npm run test:e2e       # Build + 15 real-browser flows in headless Chromium
-npm run test:contrast  # Build + WCAG 2.1 AA contrast audit (light and dark)
+cp .env.example .env.local
 ```
 
-**Unit and DOM-flow tests (`npm run test`, 159 tests in 16 files)** cover:
+Only `VITE_*` variables are exposed to client code and bundled into production output. **Never put secrets in them.**
 
-- repositories (CRUD, autosave coalescing, promotion, version cap, cascading deletes) and migrations from legacy storage;
-- realtime sync over both `BroadcastChannel` and `storage` events;
-- DOCX XML generation (tables, merged cells, nested lists, OMML math, template fonts), filename normalization, and template parsing/zip-safety limits;
-- Markdown sanitization, math extraction, malformed math, and round-tripping;
-- autosave behavior, skeleton timing, delayed-flag timing, error boundaries, error mapping, formatting helpers, platform shortcut labels, and the 16 DOM-level app flows (including slow-repository skeleton behavior).
+| Variable                           | Default                | Description                                                   |
+| ---------------------------------- | ---------------------- | ------------------------------------------------------------- |
+| `VITE_APP_NAME`                    | `docforge`             | Brand name shown in the workspace header                      |
+| `VITE_STORAGE_PREFIX`              | `docforge`             | Prefix for IndexedDB name, storage keys, and realtime channel |
+| `VITE_SITE_URL`                    | `https://docforge.app` | Canonical origin used for SEO URLs, sitemap, and JSON-LD      |
+| `VITE_OG_IMAGE`                    | `/og-image.png`        | Social share image path or full URL                           |
+| `VITE_GOOGLE_SITE_VERIFICATION`    | —                      | Google Search Console meta verification value                 |
+| `VITE_BING_SITE_VERIFICATION`      | —                      | Bing Webmaster Tools meta verification value                  |
+| `VITE_ALLOW_AI_CRAWLERS`           | `true`                 | Allow or disallow major AI crawlers in generated `robots.txt` |
+| `VITE_GITHUB_URL`                  | —                      | Public repository URL used in footer and structured data      |
+| `VITE_GOOGLE_BUSINESS_PROFILE_URL` | —                      | Optional business profile URL (only if genuinely applicable)  |
+| `VITE_ENABLE_ANALYTICS`            | `false`                | Master opt-in for production analytics                        |
+| `VITE_CLARITY_PROJECT_ID`          | —                      | Microsoft Clarity project ID                                  |
+| `VITE_GA_MEASUREMENT_ID`           | —                      | Optional GA4 measurement ID (`G-XXXXXXXXXX`)                  |
+| `VITE_FIREBASE_ENABLED`            | `false`                | Enable optional Firebase integration                          |
 
-**Real-browser E2E (`npm run test:e2e`)** serves `dist/` with `vite preview` and drives headless Chromium through `puppeteer-core`. Each flow gets a fresh browser context (isolated IndexedDB, localStorage, clipboard permissions, and download directory), a 75 s watchdog, and assertions that no page errors or console errors occurred. The 15 flows cover: first-run → create → autosave → reload; sample template seeding; preview sanitization/KaTeX/malformed math/compatibility/code themes; preview edit round-trip; clipboard copy/clear/restore; history snapshots, promotion, no-op notice, restore and reload; DOCX ZIP inspection; DOCX template upload/reject/apply/remove; template save/apply/delete; two-tab realtime sync (content, history, library, theme) and reload; keyboard shortcuts with modal guards; print media emulation; multi-document library switching/rename/delete fallback; pagination; and accessibility names, labelled fields, dialog focus trap and focus restore.
+Additional `VITE_FIREBASE_*` variables for optional Firebase services (analytics, performance, App Check, emulators) are documented in [`.env.example`](.env.example). All Firebase and analytics features are disabled by default.
 
-**Contrast audit (`npm run test:contrast`)** loads the production build in Chromium once per theme and audits 21 states (42 theme/state audits) with the app's real CSS. It walks visible text nodes, input values and placeholders, composites computed foreground/background colors and cumulative opacity up the DOM tree, and requires WCAG 2.1 AA ratios: 4.5:1 for normal text and 3:1 for large text (≥ 24px, or ≥ 18.66px bold). Latest result: **1,096 text checks, 0 failures** (lowest light ratio 4.85:1, lowest dark 5.69:1). Failure-only states (section/page error fallbacks, data error, save states, reason chips, etc.) are rendered as probes using the app's own CSS classes because they are not reachable in a healthy run.
+## Keyboard Shortcuts
 
-Audit scope and caveats: disabled controls are exempt under WCAG 1.4.3 and are skipped; fully transparent exiting toast layers are ignored; gradient overlays, non-text icon contrast, focus-ring contrast, and image contrast are not measured. The E2E suite runs in Chromium (latest Playwright Chromium cache here) at a 1440×1000 viewport; Firefox/Safari and mobile viewports are not part of automated coverage. See `IMPLEMENTATION_REPORT.md` §6 for the complete limitations list and §7 for the follow-up audit log.
+| Shortcut           | Action                         |
+| ------------------ | ------------------------------ |
+| `Ctrl/Cmd + D`     | Open the Export DOCX dialog    |
+| `Ctrl/Cmd + P`     | Print / save as PDF            |
+| `Ctrl/Cmd + Enter` | Save a manual version snapshot |
+
+Shortcuts are ignored while a dialog or drawer is open.
+
+## Scripts
+
+| Command                 | Description                                                   |
+| ----------------------- | ------------------------------------------------------------- |
+| `npm run dev`           | Start the Vite development server                             |
+| `npm run build`         | Type-check, build, generate SEO files, and prerender routes   |
+| `npm run preview`       | Preview the production build locally                          |
+| `npm run lint`          | Run ESLint                                                    |
+| `npm run typecheck`     | Run TypeScript type checking                                  |
+| `npm run test`          | Run Vitest unit and DOM-flow tests                            |
+| `npm run test:watch`    | Run Vitest in watch mode                                      |
+| `npm run test:e2e`      | Build, then run real-browser E2E flows in Chromium            |
+| `npm run test:contrast` | Build, then run the WCAG 2.1 AA contrast audit in both themes |
+| `npm run format`        | Format source files with Prettier                             |
+| `npm run format:check`  | Check formatting with Prettier                                |
+
+Additional verification commands:
+
+```bash
+# Run matching E2E flows only
+node scripts/e2e.mjs --filter=history
+
+# Log E2E steps
+E2E_TRACE=1 npm run test:e2e
+
+# Responsive layout audit against the production build
+npm run build && node scripts/responsive-audit.mjs
+```
+
+The real-browser scripts serve `dist/` through `vite preview` on a random free `127.0.0.1` port and stop the server afterwards. They make no network requests beyond the local preview server. E2E failures save a screenshot in the OS temp directory.
+
+## Project Structure
+
+```text
+public/
+  favicon.svg            # App icon
+  og-image.png           # Default social preview image (1200×630)
+  robots.txt             # Static fallback robots file
+  site.webmanifest       # Web app manifest
+  _headers               # Static-host security and cache headers
+scripts/
+  e2e.mjs                # Real-browser end-to-end flows
+  contrast-audit.mjs     # WCAG 2.1 AA contrast audit
+  responsive-audit.mjs   # Multi-viewport responsive audit
+  generate-seo-files.mjs # Generates robots.txt, sitemap.xml, llms.txt
+  prerender.mjs          # Prerenders static HTML routes and 404.html
+  lib/harness.mjs        # Chromium discovery, preview server, Puppeteer launch
+src/
+  main.tsx               # Application entry point
+  App.tsx                # Providers, error boundary, client-side routing
+  index.css              # Tailwind entry, design tokens, print/skeleton styles
+  components/
+    ErrorBoundary.tsx    # Scoped error boundaries with recovery UI
+    ui/                  # Reusable primitives (button, dialog, sheet, skeleton, ...)
+  config/
+    breakpoints.ts       # Responsive media query constants
+    constants.ts         # Limits, storage keys, autosave/skeleton timings
+    env.ts               # App identity environment configuration
+    firebase.ts          # Optional Firebase initialization
+    seoRoutes.ts         # Marketing/SEO route definitions and metadata
+    site.ts              # Site/SEO/analytics configuration
+    templates.ts         # Built-in template registry
+  features/
+    docforge/
+      DocForgePage.tsx   # Workspace composition root and orchestration
+      constants.ts       # Code-block themes
+      components/        # Source pane, preview, library, history, dialogs, topbar
+      hooks/             # Live data, autosave, preview, DOCX export/templates
+      utils/
+        conversion.ts    # Markdown/LaTeX to DOCX conversion (lazy loaded)
+        markdown.ts      # Sanitized Markdown preview and HTML-to-Markdown
+        mathRenderer.ts  # Lazy KaTeX integration
+        format.ts        # Timestamps, byte sizes, version labels
+    marketing/
+      MarketingPage.tsx  # Features, templates, guides, FAQ, about, privacy
+      HomeSeoSection.tsx # Homepage SEO content and JSON-LD
+      marketing.css      # Marketing page styles
+  hooks/                 # Shared hooks (repo query, delayed flag, IME composition)
+  seo/
+    useSeo.ts            # Document head updates
+  services/
+    db.ts                # Dexie schema and versioned migrations
+    migrations.ts        # Legacy localStorage migration and template seeding
+    realtime.ts          # BroadcastChannel + storage-event sync bus
+    repositoryService.ts # Repository wiring and bootstrap
+    repositories/        # Typed repository interfaces and IndexedDB implementations
+    validation.ts        # Zod schemas and repair/normalization helpers
+    docxExport.ts        # DOCX template parsing, validation, and export/download
+    firebase/            # Optional Firebase integration
+  state/
+    RepositoriesContext.tsx # Database bootstrap status and repository injection
+    ThemeContext.tsx     # Theme state, persistence, cross-tab sync, rollback
+  types/
+    docforge.ts          # Shared feature types
+  utils/                 # Errors, logger, clipboard, download, text, IDs
+```
+
+## Architecture
+
+- **Home workspace bootstrap:** `/` always renders the editor workspace. When no documents exist, the app atomically ensures a blank “Untitled document” so visitors land directly in the editor. Deleting the last document creates a fresh default document instead of showing an empty screen.
+- **Single source of truth:** documents, versions, templates, and preferences live in IndexedDB (`docforge-db`) behind typed repository interfaces in `src/services/repositories`. Feature code depends on repository interfaces rather than Dexie directly.
+- **Schema and migrations:** `src/services/db.ts` defines the Dexie schema (`documents`, `documentVersions`, `templates`, `preferences`, `meta`) with versioned migrations. A one-time, idempotent migration imports legacy localStorage history, templates, and theme, then removes the legacy keys.
+- **Thin localStorage usage:** `localStorage` only stores a `theme` mirror for the pre-paint script in `index.html` and a `${prefix}:storage-version` marker. IndexedDB remains authoritative.
+- **Realtime sync:** repositories combine Dexie `liveQuery` with a `BroadcastChannel` bus and a `storage`-event fallback so open tabs converge immediately. Mutations are validated with Zod; corrupt records are repaired or ignored and surfaced safely.
+- **Autosave and history:** edits update the UI immediately and persist after a 400 ms debounce. Autosave snapshots coalesce within 10 seconds, history is capped at 20 versions, and pending edits flush on document switch, unmount, `pagehide`, and `visibilitychange`. Save failures keep the draft, show an inline error with retry, and surface a toast.
+- **Loading states:** the shell, header, toolbar, and buttons render immediately. Only data-dependent regions use skeleton primitives, delayed by 100 ms and disabled for `prefers-reduced-motion`.
+- **Routing and SEO:** `src/features/marketing/MarketingPage.tsx` serves the `/features/`, `/templates/`, `/guides/...`, `/faq/`, `/about/`, and `/privacy/` routes. `App.tsx` handles client-side link navigation; `scripts/prerender.mjs` emits static HTML for each route and `404.html`, while `generate-seo-files.mjs` writes `robots.txt`, `sitemap.xml`, and `llms.txt` using `VITE_SITE_URL`.
+- **Bundle splitting:** the DOCX converter (`docx`), `jszip`, KaTeX, and other heavy dependencies are dynamically imported only when needed.
+- **Logging and config:** application code logs through `src/utils/logger.ts` (silent in production builds). Environment access is centralized in `src/config/env.ts` and `src/config/site.ts`.
+
+## Testing and Audits
+
+### Unit and DOM-flow tests
+
+```bash
+npm test
+```
+
+Vitest with `happy-dom` and `fake-indexeddb` covers:
+
+- repositories (CRUD, default-document bootstrap, autosave coalescing, snapshot promotion, version cap, cascading deletes) and legacy storage migrations
+- realtime sync over both `BroadcastChannel` and `storage` events
+- DOCX XML generation (tables, merged cells, nested lists, OMML math, template fonts), filename normalization, and template parsing/zip-safety limits
+- Markdown sanitization, math extraction, malformed math, and preview editing round-trips
+- autosave behavior, skeleton timing, delayed-flag timing, error boundaries, error mapping, formatting helpers, shortcut labels, and full DOM-level app flows (including slow-repository skeleton behavior)
+
+### Real-browser E2E
+
+```bash
+npm run test:e2e
+```
+
+Builds `dist/`, serves it with `vite preview`, and drives Chromium through `puppeteer-core`. Each flow runs in a fresh browser context (isolated IndexedDB, localStorage, clipboard permissions, and download directory) with a per-flow watchdog and assertions that no page errors or console errors occur.
+
+Flows cover home workspace bootstrap, autosave and reload persistence, sample template seeding, preview sanitization and KaTeX, preview edit round-trips, clipboard/clear/restore, history snapshots and restore, DOCX ZIP contents, DOCX template upload/apply/remove, template CRUD, two-tab realtime sync, keyboard shortcuts, print CSS, multi-document library behavior, pagination, and accessibility/focus handling.
+
+### Contrast audit
+
+```bash
+npm run test:contrast
+```
+
+Loads the production build in Chromium for light and dark themes, auditing live UI states plus CSS-class-based probes for error and edge states. It walks visible text nodes, input values, and placeholders, composites foreground/background colors and cumulative opacity, and enforces WCAG 2.1 AA ratios (4.5:1 normal text, 3:1 large text).
+
+### Responsive audit
+
+```bash
+npm run build && node scripts/responsive-audit.mjs
+```
+
+Runs layout, overflow, hit-target, and accessibility probes across desktop, mobile, zoom/reflow, touch, print, reduced-motion, and realtime-sync scenarios. This suite runs in Chromium; Firefox and Safari are not part of automated coverage.
 
 ## Deployment
 
-`npm run build` outputs a static site to `dist/`. Deploy that folder to any static host (Netlify, Vercel, GitHub Pages, S3/CloudFront, Nginx, etc.). No server runtime is required. All processing happens in the browser: IndexedDB for persistence, the Clipboard API for copying, and the browser print dialog for PDF export.
+`npm run build` outputs a static site to `dist/`. No server runtime is required — all processing happens in the browser (IndexedDB for persistence, Clipboard API for copying, and the browser print dialog for PDF export).
 
-## Notes
+### Firebase Hosting (included configuration)
 
-- Documents are stored locally in this browser (IndexedDB).
-- DOCX template uploads persist validated metadata (name, default font, file name, size); raw template bytes are not stored.
-- DOCX export runs entirely in the browser.
+`firebase.json` is configured for Firebase Hosting with `dist` as the public directory, clean URLs, trailing slashes, cache headers, security headers, and SPA rewrites. Update `.firebaserc` with your Firebase project ID, then deploy:
+
+```bash
+npm run build
+npx firebase-tools deploy --only hosting
+```
+
+### Generic static hosting
+
+Deploy the contents of `dist/` to Netlify, Vercel, GitHub Pages, Cloudflare Pages, S3/CloudFront, Nginx, or any static host.
+
+- Configure an SPA fallback to `/index.html` for unknown paths (Firebase config and prerendered routes handle this out of the box).
+- Set `VITE_SITE_URL` to your real production origin before building so canonical URLs, Open Graph tags, sitemap, robots, and JSON-LD point to the correct domain.
+- `public/_headers` is copied into the build output for hosts that support `_headers` files.
+
+## Privacy and Security
+
+- **Local-first:** documents, versions, templates, and preferences are stored in IndexedDB on the user's device. Core editing/export works without an account or backend.
+- **No uploads for core flows:** Markdown, math, DOCX generation, and PDF printing run in the browser.
+- **Safe preview:** Markdown preview escapes raw HTML, rejects unsafe link/image protocols (`javascript:`, `data:`, `vbscript:`), and shows malformed math as explicit errors.
+- **DOCX template validation:** uploads are size/type checked and inspected with ZIP entry, compression-ratio, and expanded-size limits before parsing. Only validated metadata (name, default font, filename, size) is stored.
+- **Optional services off by default:** Firebase and analytics require explicit opt-in environment flags; analytics only load in production builds when enabled with an ID.
+
+## Contributing
+
+Contributions are welcome.
+
+1. Fork the repository and create a feature branch.
+2. Install dependencies with `npm install`.
+3. Make your change and add or update tests where appropriate.
+4. Run the checks:
+
+   ```bash
+   npm run lint
+   npm run typecheck
+   npm run test
+   npm run build
+   ```
+
+5. Open a pull request describing the change and any verification performed.
+
+Please keep changes consistent with the existing TypeScript, repository-interface, validation, and testing patterns.
+
+## License
+
+Released under the [MIT License](https://opensource.org/licenses/MIT).

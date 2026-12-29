@@ -81,6 +81,24 @@ describe("DocumentRepository CRUD", () => {
     expect(page2.items.map(item => item.id)).toEqual([a.id]);
   });
 
+  it("atomically ensures a default document and reuses the newest existing one", async () => {
+    const [first, second] = await Promise.all([
+      repo.ensureDocument(),
+      repo.ensureDocument(),
+    ]);
+    expect([first.created, second.created].sort()).toEqual([false, true]);
+    expect(second.document.id).toBe(first.document.id);
+    expect(first.document.title).toBe("Untitled document");
+    expect(await repo.listDocuments()).toMatchObject({ total: 1 });
+    expect(await db.documentVersions.count()).toBe(0);
+
+    now += 10;
+    const newer = await createWithContent("# Newer\n\nBody");
+    const ensured = await repo.ensureDocument();
+    expect(ensured).toEqual({ document: newer, created: false });
+    expect(await repo.listDocuments()).toMatchObject({ total: 2 });
+  });
+
   it("autosaves document content and word count", async () => {
     const doc = await createWithContent("one two");
     now += 100;

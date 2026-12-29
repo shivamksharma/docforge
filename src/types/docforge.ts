@@ -84,6 +84,11 @@ export interface DocumentSnapshotResult {
   created: boolean;
 }
 
+export interface EnsureDocumentResult {
+  document: DocumentRecord;
+  created: boolean;
+}
+
 export interface SaveDocxTemplateInput {
   name?: string;
   fileName: string;

@@ -1376,103 +1376,6 @@ select:focus-visible,
 }
 
 /* ==========================================================================
-   First run
-   ========================================================================== */
-.first-run {
-  max-width: 680px;
-  margin: 16px auto 0;
-  padding: 28px 18px;
-  text-align: center;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--card) 86%, transparent);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.05);
-}
-.first-run-badge {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: 0 auto 14px;
-  border-radius: 12px;
-  background: var(--foreground);
-  color: var(--background);
-}
-.first-run .eyebrow {
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.first-run h1 {
-  margin: 0 0 12px;
-  font-size: clamp(26px, 6vw, 40px);
-  line-height: 1.04;
-  letter-spacing: -0.05em;
-  font-weight: 700;
-}
-.first-run-lede {
-  max-width: 480px;
-  margin: 0 auto 22px;
-  color: var(--muted-foreground);
-  font-size: 15px;
-  line-height: 1.6;
-}
-.first-run-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.first-run-actions > * {
-  width: 100%;
-}
-.first-run-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--foreground);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.first-run-link:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-@media (min-width: 640px) {
-  .first-run {
-    margin-top: 32px;
-    padding: 44px 36px;
-  }
-  .first-run h1 {
-    font-size: clamp(32px, 4vw, 44px);
-  }
-  .first-run-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  .first-run-actions > * {
-    width: auto;
-  }
-}
-@media (min-width: 1024px) {
-  .first-run {
-    margin-top: 48px;
-    padding: 54px 44px;
-  }
-}
-
-/* ==========================================================================
    Error states
    ========================================================================== */
 .data-error {
@@ -2654,30 +2557,6 @@ select:focus-visible,
   .paper pre {
     padding: 12px;
     margin: 14px 0;
-  }
-  .first-run {
-    margin-top: 8px;
-    padding: 16px;
-  }
-  .first-run-badge,
-  .first-run .eyebrow {
-    display: none;
-  }
-  .first-run h1 {
-    font-size: 26px;
-  }
-  .first-run-lede {
-    margin-bottom: 14px;
-    font-size: 13px;
-  }
-  .first-run-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    margin-bottom: 8px;
-  }
-  .first-run-actions > * {
-    width: auto;
   }
   /* Short landscape gives very little vertical room; keep dialog actions in
      flow so they don't cover form fields. */

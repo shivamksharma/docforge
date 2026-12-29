@@ -655,20 +655,16 @@ async function runTheme(browser, baseUrl, theme, brokenDocxPath) {
 
   try {
     await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#first-run-heading");
+    await page.waitForSelector("textarea.editor");
     await setTheme(page, theme);
 
-    // 1) First-run empty state.
-    await audit(page, theme, "first-run");
-
-    // 2) Blank document workspace: editor placeholder + empty preview state.
-    await clickByText(page, "button", "Create your first document");
-    await page.waitForSelector("textarea.editor");
+    // 1) Home workspace: the default blank document opens directly with the
+    // editor placeholder and empty preview state (no first-run screen).
     await page.waitForSelector(".paper.empty-paper .empty-state");
     await waitForSaved(page);
     await audit(page, theme, "blank-workspace");
 
-    // 3) Rich content preview + editor.
+    // 2) Rich content preview + editor.
     await setFieldValue(page, "textarea.editor", FIXTURE);
     await waitFor("rich preview rendered", () =>
       page.evaluate(() => {
@@ -692,7 +688,7 @@ async function runTheme(browser, baseUrl, theme, brokenDocxPath) {
     await waitForSaved(page);
     await audit(page, theme, "workspace-rich");
 
-    // 4) Each code theme.
+    // 3) Each code theme.
     for (const codeTheme of ["paper", "ink", "dusk"]) {
       const trigger = await waitFor("code theme dropdown trigger", () =>
         findHandle(

@@ -18,6 +18,7 @@ import type {
   DocumentRecord,
   DocumentSnapshotResult,
   DocumentVersion,
+  EnsureDocumentResult,
   VersionReason,
 } from "@/types/docforge";
 import { countWords } from "@/utils/text";
@@ -81,6 +82,39 @@ function assertContent(content: unknown): asserts content is string {
   if (typeof content !== "string") {
     throw new ValidationError("Document content must be text.");
   }
+}
+
+async function addDocumentRecord(
+  db: DocForgeDatabase,
+  input: CreateDocumentInput
+): Promise<DocumentRecord> {
+  const content = input.content ?? "";
+  const title = input.title?.trim()
+    ? normalizeTitle(input.title)
+    : deriveTitleFromContent(content);
+  const reason: VersionReason = input.reason ?? "initial";
+  const now = Date.now();
+  const record: DocumentRecord = {
+    id: createId("doc"),
+    title,
+    content,
+    wordCount: countWords(content),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.documents.add(record);
+  if (content.trim()) {
+    await db.documentVersions.add({
+      id: createId("ver"),
+      documentId: record.id,
+      content,
+      wordCount: record.wordCount,
+      reason,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  return record;
 }
 
 async function pruneVersions(
@@ -226,43 +260,44 @@ export function createDocumentRepository(
       if (!parsedInput.success) {
         throw new ValidationError("Invalid document details.");
       }
-      const content = parsedInput.data.content ?? "";
-      const title = parsedInput.data.title?.trim()
-        ? normalizeTitle(parsedInput.data.title)
-        : deriveTitleFromContent(content);
-      const reason: VersionReason = parsedInput.data.reason ?? "initial";
-
       const document = await withStorageError(
         () =>
-          db.transaction("rw", db.documents, db.documentVersions, async () => {
-            const now = Date.now();
-            const record: DocumentRecord = {
-              id: createId("doc"),
-              title,
-              content,
-              wordCount: countWords(content),
-              createdAt: now,
-              updatedAt: now,
-            };
-            await db.documents.add(record);
-            if (content.trim()) {
-              await db.documentVersions.add({
-                id: createId("ver"),
-                documentId: record.id,
-                content,
-                wordCount: record.wordCount,
-                reason,
-                createdAt: now,
-                updatedAt: now,
-              });
-            }
-            return record;
-          }),
+          db.transaction("rw", db.documents, db.documentVersions, () =>
+            addDocumentRecord(db, parsedInput.data)
+          ),
         FALLBACK_WRITE_ERROR
       );
       publishRealtime("documents", document.id);
       if (document.content.trim()) publishRealtime("documentVersions", document.id);
       return document;
+    },
+
+    async ensureDocument(input: CreateDocumentInput = {}) {
+      const parsedInput = createDocumentInputSchema.safeParse(input);
+      if (!parsedInput.success) {
+        throw new ValidationError("Invalid document details.");
+      }
+      let created = false;
+      const document = await withStorageError(
+        () =>
+          db.transaction("rw", db.documents, db.documentVersions, async () => {
+            const existing = parseDocumentRecord(
+              await db.documents.orderBy("updatedAt").reverse().first()
+            );
+            if (existing) return existing;
+            created = true;
+            return addDocumentRecord(db, parsedInput.data);
+          }),
+        FALLBACK_WRITE_ERROR
+      );
+      const result: EnsureDocumentResult = { document, created };
+      if (created) {
+        publishRealtime("documents", document.id);
+        if (document.content.trim()) {
+          publishRealtime("documentVersions", document.id);
+        }
+      }
+      return result;
     },
 
     async renameDocument(id: string, title: string) {

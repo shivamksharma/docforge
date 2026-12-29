@@ -240,10 +240,6 @@ async function seedDocument(
   return doc;
 }
 
-async function openFirstRun(): Promise<void> {
-  await waitFor(() => expect(q("#first-run-heading")).toBeTruthy());
-}
-
 async function waitForEditor(): Promise<HTMLTextAreaElement> {
   let textarea: HTMLTextAreaElement | null = null;
   await waitFor(() => {
@@ -361,31 +357,29 @@ afterEach(async () => {
 });
 
 describe("DocForge app end-to-end flows", () => {
-  it("shows a real first-run state, creates a document, autosaves debounced edits, and survives a reload", async () => {
+  it("opens the workspace with a default document on first visit, autosaves debounced edits, and survives a reload", async () => {
     await mountApp();
-    await openFirstRun();
+    const editor = await waitForEditor();
 
-    // First-run: primary action, no fake documents, real empty store.
-    expect(text(q("#first-run-heading"))).toBe("Turn Markdown into a finished document");
-    expect(q("textarea.editor")).toBeNull();
-    expect(qa(".doc-item")).toHaveLength(0);
+    // Visiting the home route goes straight to the workspace, never a separate
+    // first-run/onboarding screen, with one real blank document ready to edit.
+    expect(q("#first-run-heading")).toBeNull();
+    expect(text(q(".workspace-intro h1"))).toContain("Turn messy AI output");
+    expect(editor.value).toBe("");
+    await waitFor(() => expect(qa(".doc-item")).toHaveLength(1));
+    expect(text(q(".doc-title"))).toBe("Untitled document");
     expect(button("Templates", q("header"))?.disabled).toBe(false);
-    expect(button("History", q("header"))?.disabled).toBe(true);
-    expect(button("Export", q("header"))?.disabled).toBe(true);
+    expect(button("History", q("header"))?.disabled).toBe(false);
+    expect(button("Export", q("header"))?.disabled).toBe(false);
     expect(window.localStorage.getItem("docforge:storage-version")).toBe(
       STORAGE_VERSION
     );
-    expect(await repositories.documents.listDocuments()).toEqual({
-      items: [],
-      total: 0,
+    const initialList = await repositories.documents.listDocuments();
+    expect(initialList.total).toBe(1);
+    expect(initialList.items[0]).toMatchObject({
+      title: "Untitled document",
+      content: "",
     });
-
-    // Create the first document → editor opens and the document is saved.
-    await click(button("Create your first document"));
-    await waitForEditor();
-    await waitFor(() => expect(qa(".doc-item")).toHaveLength(1));
-    expect(q<HTMLTextAreaElement>("textarea.editor")?.value).toBe("");
-    expect(text(q(".doc-title"))).toBe("Untitled document");
     await waitFor(() =>
       expect(text(q(".saved"))).toContain("Saved locally")
     );
@@ -438,11 +432,11 @@ describe("DocForge app end-to-end flows", () => {
     expect(text(q(".doc-title"))).toBe("Untitled document");
   });
 
-  it("starts from the built-in sample and seeds built-in templates once", async () => {
+  it("loads the built-in sample into the default document and seeds built-in templates once", async () => {
     await mountApp();
-    await openFirstRun();
-    await click(button("Start from the sample"));
     const textarea = await waitForEditor();
+    await waitFor(() => expect(button("Load sample")).toBeTruthy());
+    await click(button("Load sample"));
     await waitFor(() =>
       expect(textarea.value).toContain("# The hidden cost of context switching")
     );
@@ -453,7 +447,8 @@ describe("DocForge app end-to-end flows", () => {
     );
 
     const list = await repositories.documents.listDocuments();
-    expect(list.items[0].title).toBe("The hidden cost of context switching");
+    expect(list.total).toBe(1);
+    expect(list.items[0].title).toBe("Untitled document");
     const versions = await getDefaultDatabase()
       .documentVersions.where("documentId")
       .equals(list.items[0].id)
@@ -1010,7 +1005,7 @@ describe("DocForge app end-to-end flows", () => {
 
   it("persists the theme across reloads and stays in sync across tabs and with IndexedDB", async () => {
     await mountApp();
-    await openFirstRun();
+    await waitForEditor();
 
     const darkToggle = () => q('button[aria-label="Switch to dark theme"]');
     const lightToggle = () => q('button[aria-label="Switch to light theme"]');
@@ -1033,7 +1028,7 @@ describe("DocForge app end-to-end flows", () => {
     // Reload: the mirror paints the stored theme immediately.
     await unmountApp();
     await mountApp();
-    await openFirstRun();
+    await waitForEditor();
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(lightToggle()).toBeTruthy();
 
@@ -1180,8 +1175,6 @@ describe("DocForge app end-to-end flows", () => {
 
   it("manages multiple documents: flushes pending edits on switch, renames, and deletes with live updates", async () => {
     await mountApp();
-    await openFirstRun();
-    await click(button("Create your first document"));
     const textarea = await waitForEditor();
     await setTextarea("# Alpha body");
     await waitFor(() => expect(textarea.value).toBe("# Alpha body"));
@@ -1278,7 +1271,8 @@ describe("DocForge app end-to-end flows", () => {
         .toArray()
     ).toHaveLength(0);
 
-    // Delete the active (last) document → first-run state returns.
+    // Deleting the active (last) document immediately replaces it with a new
+    // blank default document so the workspace never drops to an empty screen.
     await openMenuAndChoose(
       q('button[aria-label="Actions for Beta"]'),
       "Delete"
@@ -1289,14 +1283,20 @@ describe("DocForge app end-to-end flows", () => {
       return found!;
     });
     await click(button("Delete document", deleteBeta));
-    await waitFor(() => expect(q("#first-run-heading")).toBeTruthy(), 4000);
-    expect(await repositories.documents.listDocuments()).toEqual({
-      items: [],
-      total: 0,
-    });
+    await waitFor(() => expect(dialogByTitle("Delete “Beta”?")).toBeNull(), 4000);
+    await waitFor(async () => {
+      const remaining = await repositories.documents.listDocuments();
+      expect(remaining.total).toBe(1);
+      expect(remaining.items[0].id).not.toBe(beta.id);
+    }, 4000);
+    await waitForEditor();
+    expect(q("#first-run-heading")).toBeNull();
+    expect(qa(".doc-item")).toHaveLength(1);
+    expect(text(q(".doc-title"))).toBe("Untitled document");
+    const replacement = (await repositories.documents.listDocuments()).items[0];
     expect(
       await repositories.preferences.getPreference("activeDocumentId")
-    ).toBeNull();
+    ).toBe(replacement.id);
   });
 
   it("paginates the document library and loads more on demand", async () => {
@@ -1413,14 +1413,17 @@ describe("DocForge app end-to-end flows", () => {
     expect(button("Try again", panel)).toBeTruthy();
     expect(button("Create new document", panel)).toBeTruthy();
 
-    // Retry repairs the stale preference and lands on the first-run state.
+    // Retry repairs the stale preference and opens a fresh default document.
     await click(button("Try again", panel));
-    await openFirstRun();
-    await waitFor(async () =>
+    await waitForEditor();
+    expect(q("#first-run-heading")).toBeNull();
+    await waitFor(async () => {
+      const list = await repositories.documents.listDocuments();
+      expect(list.total).toBe(1);
       expect(
         await repositories.preferences.getPreference("activeDocumentId")
-      ).toBeNull()
-    );
+      ).toBe(list.items[0].id);
+    });
   });
 
   it("keeps the shell immediate and shows skeletons only in data regions during slow reads", async () => {

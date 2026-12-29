@@ -4,6 +4,7 @@ import type {
   DocumentRecord,
   DocumentSnapshotResult,
   DocumentVersion,
+  EnsureDocumentResult,
   PreferenceKey,
   PreferenceValues,
   SaveDocxTemplateInput,
@@ -51,6 +52,12 @@ export interface DocumentRepository {
   getVersion(versionId: string): Promise<DocumentVersion | null>;
 
   createDocument(input?: CreateDocumentInput): Promise<DocumentRecord>;
+  /**
+   * Atomically returns the most recently updated document, creating a blank
+   * one when the store is empty. Used so the workspace always has an open
+   * document without racing across tabs.
+   */
+  ensureDocument(input?: CreateDocumentInput): Promise<EnsureDocumentResult>;
   renameDocument(id: string, title: string): Promise<DocumentRecord>;
   /** Persists editor content and records/coalesces a version snapshot. */
   autosaveDocument(id: string, content: string): Promise<DocumentRecord>;
