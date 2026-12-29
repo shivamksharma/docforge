@@ -3327,3 +3327,50 @@ select:focus-visible,
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   CLS-safe responsive pane layout (matches prerendered HTML to hydrated UI)
+   ========================================================================== */
+.pane-tabs-slot {
+  display: none;
+}
+@media screen and (max-width: 1023.98px) {
+  .pane-tabs-slot {
+    display: block;
+    height: 54px;
+    margin-bottom: 10px;
+  }
+  .pane-tabs-slot .pane-tabs {
+    margin-bottom: 0;
+  }
+  /* Before hydration the prerendered grid still has data-layout="split";
+     mirror the default mobile Source tab so Preview is not stacked below it. */
+  .pane-grid[data-layout="split"] > .preview-pane {
+    display: none !important;
+  }
+}
+@media print {
+  .pane-tabs-slot {
+    display: none !important;
+  }
+}
+
+/* Reserve the initial library loading height so the skeleton/placeholder and
+   loaded document list occupy the same space (prevents CLS above the editor). */
+.library-content {
+  min-height: 206px;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .library-content {
+    min-height: 0;
+  }
+}
+
+@media screen and (max-width: 459.98px) {
+  /* When the document-count badge appears after load, the header wraps to two
+     rows on narrow phones. Reserve that height from first paint (CLS-safe). */
+  .library-head {
+    min-height: 100px;
+    align-content: flex-start;
+  }
+}

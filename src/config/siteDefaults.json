@@ -1,0 +1,12 @@
+{
+  "siteUrl": "https://docforge.app",
+  "name": "DocForge",
+  "defaultTitle": "DocForge — Markdown to DOCX Editor with LaTeX Math",
+  "defaultDescription": "Turn Markdown, LaTeX math, code, and tables into export-ready DOCX and PDF documents in your browser. Local-first, private, no account required.",
+  "locale": "en_US",
+  "language": "en",
+  "themeColor": "#f4f4f2",
+  "ogImageWidth": 1200,
+  "ogImageHeight": 630,
+  "ogImageAlt": "DocForge — local-first Markdown to DOCX editor with LaTeX math"
+}

@@ -7,76 +7,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { siteConfig } from "@/config/site";
-
-const faqs = [
-  {
-    q: "What is DocForge?",
-    a: "DocForge is a local-first browser editor that converts Markdown, LaTeX math, code, and tables into export-ready DOCX and PDF documents.",
-  },
-  {
-    q: "Is DocForge private?",
-    a: "Yes. Documents are stored locally in your browser (IndexedDB). Core editing and export run locally and do not require an account.",
-  },
-  {
-    q: "Can it export LaTeX math to Word?",
-    a: "Yes. DocForge exports math to DOCX as editable Word equations (OMML), not images.",
-  },
-];
-
-function homeJsonLd() {
-  const site = siteConfig.siteUrl;
-  const sameAs = [
-    siteConfig.githubUrl,
-    siteConfig.googleBusinessProfileUrl,
-  ].filter(Boolean);
-  return {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "Organization",
-        "@id": `${site}/#organization`,
-        name: "DocForge",
-        url: `${site}/`,
-        ...(sameAs.length ? { sameAs } : {}),
-      },
-      {
-        "@type": "WebSite",
-        "@id": `${site}/#website`,
-        url: `${site}/`,
-        name: "DocForge",
-        description:
-          "Local-first browser workbench for converting Markdown, LaTeX math, code, and tables into export-ready DOCX and PDF documents.",
-        inLanguage: "en",
-        publisher: { "@id": `${site}/#organization` },
-      },
-      {
-        "@type": "WebApplication",
-        "@id": `${site}/#app`,
-        name: "DocForge",
-        url: `${site}/`,
-        applicationCategory: "ProductivityApplication",
-        operatingSystem: "Any (browser)",
-        browserRequirements:
-          "Requires a modern web browser with JavaScript enabled.",
-        description:
-          "DocForge is a local-first browser-based Markdown editor that turns Markdown, LaTeX math, code, and tables into export-ready DOCX and PDF documents.",
-        isAccessibleForFree: true,
-        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-        featureList: [
-          "Markdown editor with live sanitized preview",
-          "LaTeX inline and block math rendering",
-          "Native DOCX export with editable OMML equations",
-          "PDF export via browser print",
-          "Tables, code blocks, and nested lists",
-          "DOCX template style upload",
-          "Local-first IndexedDB storage",
-          "No account required",
-        ],
-        publisher: { "@id": `${site}/#organization` },
-      },
-    ],
-  };
-}
+import { HOME_FAQS } from "@/seo/content";
+import { buildJsonLd } from "@/seo/schema";
 
 export function HomeSeoSection() {
   return (
@@ -87,23 +19,25 @@ export function HomeSeoSection() {
           A browser workbench for clean, export-ready documents.
         </h2>
         <p className="home-seo-lede">
-          DocForge turns Markdown, LaTeX math, code blocks, and tables into
-          polished Word and PDF documents. It is local-first: your content stays
-          in your browser, with no account and no backend document upload.
+          DocForge is a free, local-first browser workbench that turns
+          Markdown, LaTeX math, code blocks, and tables into editable Word
+          (DOCX) and printable PDF documents. Your content stays in your
+          browser&apos;s IndexedDB — no account, no backend document upload, and
+          no external API required for core editing or export.
         </p>
         <div className="home-seo-grid">
           {[
             [
               "Markdown to DOCX",
-              "Export native Word documents with headings, lists, tables, code blocks, and editable equations.",
+              "Export native Word documents with headings, lists, tables, code blocks, and editable Word equations (OMML) generated in your browser.",
             ],
             [
               "LaTeX math support",
-              "Write inline or block LaTeX and preview it live. Export equations as editable OMML in DOCX.",
+              "Write inline or block LaTeX and preview it with KaTeX. Export equations as editable OMML math in DOCX instead of images.",
             ],
             [
               "Local-first privacy",
-              "Documents, templates, and version history are stored in IndexedDB on your device.",
+              "Documents, templates, preferences, and up to 20 version snapshots per document are stored in IndexedDB on your device.",
             ],
           ].map(([title, body]) => (
             <Card key={title} className="home-seo-card">
@@ -123,10 +57,22 @@ export function HomeSeoSection() {
             <a href="/features/">See features</a>
           </Button>
           <Button asChild variant="link" size="sm">
+            <a href="/guides/">All guides</a>
+          </Button>
+          <Button asChild variant="link" size="sm">
             <a href="/guides/markdown-to-docx/">Markdown to DOCX guide</a>
           </Button>
           <Button asChild variant="link" size="sm">
             <a href="/guides/markdown-to-word-with-math/">Math export guide</a>
+          </Button>
+          <Button asChild variant="link" size="sm">
+            <a href="/guides/markdown-table-to-word/">Markdown table to Word</a>
+          </Button>
+          <Button asChild variant="link" size="sm">
+            <a href="/guides/local-first-markdown-editor/">Local-first editor</a>
+          </Button>
+          <Button asChild variant="link" size="sm">
+            <a href="/compare/">Compare</a>
           </Button>
           <Button asChild variant="link" size="sm">
             <a href="/faq/">FAQ</a>
@@ -149,7 +95,7 @@ export function HomeSeoSection() {
         <div className="home-seo-faq">
           <h3>Quick answers</h3>
           <dl>
-            {faqs.map(f => (
+            {HOME_FAQS.map(f => (
               <div key={f.q} className="home-seo-faq-item">
                 <dt>{f.q}</dt>
                 <dd>{f.a}</dd>
@@ -160,7 +106,7 @@ export function HomeSeoSection() {
       </div>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd()) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd("/")) }}
       />
     </section>
   );

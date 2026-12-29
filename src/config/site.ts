@@ -1,4 +1,5 @@
 import { appConfig } from "./env";
+import siteDefaults from "./siteDefaults.json";
 
 function readEnv(value: string | undefined): string {
   return value?.trim() ?? "";
@@ -14,34 +15,55 @@ function readBool(value: string | undefined, fallback: boolean): boolean {
 
 function normalizeSiteUrl(value: string): string {
   const trimmed = value.trim().replace(/\/+$/, "");
-  if (!trimmed) return "https://docforge.app";
+  if (!trimmed) return siteDefaults.siteUrl;
   return trimmed;
 }
 
-const siteUrl = normalizeSiteUrl(
-  readEnv(import.meta.env.VITE_SITE_URL) || "https://docforge.app"
-);
+function isHttpUrl(value: string): boolean {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+const siteUrl = normalizeSiteUrl(readEnv(import.meta.env.VITE_SITE_URL));
 
 const ogImagePath = readEnv(import.meta.env.VITE_OG_IMAGE) || "/og-image.png";
 
+const githubUrl = readEnv(import.meta.env.VITE_GITHUB_URL);
+const googleBusinessProfileUrl = readEnv(
+  import.meta.env.VITE_GOOGLE_BUSINESS_PROFILE_URL
+);
+const sameAs = [githubUrl, googleBusinessProfileUrl].filter(isHttpUrl);
+
 export const siteConfig = {
-  name: "DocForge",
-  productName: readEnv(import.meta.env.VITE_APP_NAME) || appConfig.name || "DocForge",
+  name: siteDefaults.name,
+  productName:
+    readEnv(import.meta.env.VITE_APP_NAME) || appConfig.name || siteDefaults.name,
   siteUrl,
-  defaultTitle: "DocForge — Markdown to DOCX editor with LaTeX math",
-  titleTemplate: "%s | DocForge",
-  defaultDescription:
-    "DocForge is a local-first, browser-based Markdown editor that turns Markdown, LaTeX math, code, and tables into export-ready DOCX and PDF documents. No account. No backend.",
+  defaultTitle: siteDefaults.defaultTitle,
+  titleTemplate: `%s | ${siteDefaults.name}`,
+  defaultDescription: siteDefaults.defaultDescription,
   ogImage: ogImagePath.startsWith("http")
     ? ogImagePath
     : `${siteUrl}${ogImagePath.startsWith("/") ? "" : "/"}${ogImagePath}`,
   ogImagePath,
-  locale: "en_US",
-  language: "en",
-  themeColor: "#f4f4f2",
+  ogImageWidth: siteDefaults.ogImageWidth,
+  ogImageHeight: siteDefaults.ogImageHeight,
+  ogImageAlt: siteDefaults.ogImageAlt,
+  logoUrl: `${siteUrl}/logo.png`,
+  locale: siteDefaults.locale,
+  language: siteDefaults.language,
+  themeColor: siteDefaults.themeColor,
   twitterCard: "summary_large_image" as const,
-  githubUrl: readEnv(import.meta.env.VITE_GITHUB_URL),
-  googleBusinessProfileUrl: readEnv(import.meta.env.VITE_GOOGLE_BUSINESS_PROFILE_URL),
+  githubUrl: isHttpUrl(githubUrl) ? githubUrl : "",
+  googleBusinessProfileUrl: isHttpUrl(googleBusinessProfileUrl)
+    ? googleBusinessProfileUrl
+    : "",
+  sameAs,
   verification: {
     google: readEnv(import.meta.env.VITE_GOOGLE_SITE_VERIFICATION),
     bing: readEnv(import.meta.env.VITE_BING_SITE_VERIFICATION),
@@ -52,6 +74,7 @@ export const siteConfig = {
     gaMeasurementId: readEnv(import.meta.env.VITE_GA_MEASUREMENT_ID),
   },
   allowAiCrawlers: readBool(import.meta.env.VITE_ALLOW_AI_CRAWLERS, true),
+  llmsTxtEnabled: readBool(import.meta.env.VITE_LLMS_TXT_ENABLED, true),
 } as const;
 
 export type SiteConfig = typeof siteConfig;

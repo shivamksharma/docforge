@@ -887,44 +887,46 @@ export default function DocForgePage() {
               </section>
             ) : (
               <>
-                {tabbedPanes && (
-                  <div
-                    className="pane-tabs"
-                    role="tablist"
-                    aria-label="Editor view"
-                  >
-                    <button
-                      type="button"
-                      id="pane-tab-source"
-                      ref={sourceTabRef}
-                      role="tab"
-                      aria-selected={activePane === "source"}
-                      aria-controls="pane-source"
-                      tabIndex={activePane === "source" ? 0 : -1}
-                      className={`pane-tab${activePane === "source" ? " pane-tab--active" : ""}`}
-                      onClick={() => setActivePane("source")}
-                      onKeyDown={handleTabKeyDown}
+                <div className="pane-tabs-slot">
+                  {tabbedPanes && (
+                    <div
+                      className="pane-tabs"
+                      role="tablist"
+                      aria-label="Editor view"
                     >
-                      <PenLine size={16} aria-hidden="true" />
-                      Source
-                    </button>
-                    <button
-                      type="button"
-                      id="pane-tab-preview"
-                      ref={previewTabRef}
-                      role="tab"
-                      aria-selected={activePane === "preview"}
-                      aria-controls="pane-preview"
-                      tabIndex={activePane === "preview" ? 0 : -1}
-                      className={`pane-tab${activePane === "preview" ? " pane-tab--active" : ""}`}
-                      onClick={() => setActivePane("preview")}
-                      onKeyDown={handleTabKeyDown}
-                    >
-                      <BookOpen size={16} aria-hidden="true" />
-                      Preview
-                    </button>
-                  </div>
-                )}
+                      <button
+                        type="button"
+                        id="pane-tab-source"
+                        ref={sourceTabRef}
+                        role="tab"
+                        aria-selected={activePane === "source"}
+                        aria-controls="pane-source"
+                        tabIndex={activePane === "source" ? 0 : -1}
+                        className={`pane-tab${activePane === "source" ? " pane-tab--active" : ""}`}
+                        onClick={() => setActivePane("source")}
+                        onKeyDown={handleTabKeyDown}
+                      >
+                        <PenLine size={16} aria-hidden="true" />
+                        Source
+                      </button>
+                      <button
+                        type="button"
+                        id="pane-tab-preview"
+                        ref={previewTabRef}
+                        role="tab"
+                        aria-selected={activePane === "preview"}
+                        aria-controls="pane-preview"
+                        tabIndex={activePane === "preview" ? 0 : -1}
+                        className={`pane-tab${activePane === "preview" ? " pane-tab--active" : ""}`}
+                        onClick={() => setActivePane("preview")}
+                        onKeyDown={handleTabKeyDown}
+                      >
+                        <BookOpen size={16} aria-hidden="true" />
+                        Preview
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div
                   className="pane-grid"
                   data-layout={tabbedPanes ? "tabbed" : "split"}

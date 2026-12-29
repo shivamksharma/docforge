@@ -100,7 +100,7 @@ npm run build
 npm run preview
 ```
 
-`npm run build` runs TypeScript checking, builds the Vite bundle into `dist/`, generates SEO files (`robots.txt`, `sitemap.xml`, `llms.txt`), and prerenders the marketing routes plus `404.html`.
+`npm run build` runs TypeScript checking, builds the Vite bundle into `dist/`, generates SEO files (`robots.txt`, `sitemap.xml`, `llms.txt`, `_headers`), and prerenders every indexable route plus `404.html`. `npm run verify:seo` validates the built metadata, JSON-LD, sitemap/robots/llms, and headers.
 
 ## Configuration
 
@@ -121,6 +121,7 @@ Only `VITE_*` variables are exposed to client code and bundled into production o
 | `VITE_GOOGLE_SITE_VERIFICATION`    | —                      | Google Search Console meta verification value                 |
 | `VITE_BING_SITE_VERIFICATION`      | —                      | Bing Webmaster Tools meta verification value                  |
 | `VITE_ALLOW_AI_CRAWLERS`           | `true`                 | Allow or disallow major AI crawlers in generated `robots.txt` |
+| `VITE_LLMS_TXT_ENABLED`            | `true`                 | Generate `/llms.txt` (set `false` to omit it)                 |
 | `VITE_GITHUB_URL`                  | —                      | Public repository URL used in footer and structured data      |
 | `VITE_GOOGLE_BUSINESS_PROFILE_URL` | —                      | Optional business profile URL (only if genuinely applicable)  |
 | `VITE_ENABLE_ANALYTICS`            | `false`                | Master opt-in for production analytics                        |
@@ -160,6 +161,7 @@ Shortcuts are ignored while a dialog or drawer is open.
 | `npm run test:e2e`      | Build, then run real-browser E2E flows in Chromium            |
 | `npm run test:contrast` | Build, then run the WCAG 2.1 AA contrast audit in both themes |
 | `npm run verify:bundle` | Assert Firebase SDK code is not in the initial bundle         |
+| `npm run verify:seo`    | Validate prerendered metadata, JSON-LD, sitemap, robots, llms, headers |
 | `npm run firebase:emulators` | Start the Firestore emulator for local template work    |
 | `npm run deploy:hosting`| Build and deploy `dist/` to Firebase Hosting (opt-in)         |
 | `npm run format`        | Format source files with Prettier                             |
@@ -195,6 +197,7 @@ scripts/
   responsive-audit.mjs   # Multi-viewport responsive audit
   generate-seo-files.mjs # Generates robots.txt, sitemap.xml, llms.txt
   prerender.mjs          # Prerenders static HTML routes and 404.html
+  verify-seo.mjs         # Validates built metadata, JSON-LD, sitemap, robots, headers
   lib/harness.mjs        # Chromium discovery, preview server, Puppeteer launch
 src/
   main.tsx               # Application entry point
@@ -208,9 +211,16 @@ src/
     constants.ts         # Limits, storage keys, autosave/skeleton timings
     env.ts               # App identity environment configuration
     firebase.ts          # Optional Firebase config validation + service flags
-    seoRoutes.ts         # Marketing/SEO route definitions and metadata
+    seoRoutes.json       # Single source of truth for indexable routes/metadata
+    seoRoutes.ts         # Typed route accessors (consumed by app + build scripts)
+    siteDefaults.json    # Default origin/brand/social values (overridable by env)
     site.ts              # Site/SEO/analytics configuration
     templates.ts         # Built-in template registry
+  seo/
+    content.ts           # FAQ, HowTo steps, and comparison content shared with JSON-LD
+    meta.ts              # Title/description helpers
+    schema.ts            # JSON-LD graph builders (Organization, WebSite, WebApplication, FAQPage, HowTo, Article, BreadcrumbList)
+    useSeo.ts            # Runtime head metadata updates + 404 noindex
   features/
     docforge/
       DocForgePage.tsx   # Workspace composition root and orchestration
@@ -257,7 +267,8 @@ src/
 - **Realtime sync:** repositories combine Dexie `liveQuery` with a `BroadcastChannel` bus and a `storage`-event fallback so open tabs converge immediately. Mutations are validated with Zod; corrupt records are repaired or ignored and surfaced safely.
 - **Autosave and history:** edits update the UI immediately and persist after a 400 ms debounce. Autosave snapshots coalesce within 10 seconds, history is capped at 20 versions, and pending edits flush on document switch, unmount, `pagehide`, and `visibilitychange`. Save failures keep the draft, show an inline error with retry, and surface a toast.
 - **Loading states:** the shell, header, toolbar, and buttons render immediately. Only data-dependent regions use skeleton primitives, delayed by 100 ms and disabled for `prefers-reduced-motion`.
-- **Routing and SEO:** `src/features/marketing/MarketingPage.tsx` serves the `/features/`, `/templates/`, `/guides/...`, `/faq/`, `/about/`, and `/privacy/` routes. `App.tsx` handles client-side link navigation; `scripts/prerender.mjs` emits static HTML for each route and `404.html`, while `generate-seo-files.mjs` writes `robots.txt`, `sitemap.xml`, and `llms.txt` using `VITE_SITE_URL`.
+- **Routing and SEO:** `src/features/marketing/MarketingPage.tsx` serves the `/features/`, `/templates/`, `/guides/`, `/guides/...`, `/compare/`, `/faq/`, `/about/`, and `/privacy/` routes from the shared `src/config/seoRoutes.json` manifest. `App.tsx` handles client-side link navigation; `scripts/prerender.mjs` emits static HTML with per-route metadata and JSON-LD for every route plus `404.html`, while `generate-seo-files.mjs` writes `robots.txt`, `sitemap.xml`, `llms.txt`, and `_headers` using `VITE_SITE_URL`. Unknown paths serve `404.html` with a real 404 status on static hosts (no catch-all SPA rewrite). See [`README-SEO.md`](README-SEO.md) for the full GSC/Bing/Clarity/AEO setup checklist.
+- **Structured data & AEO:** `src/seo/schema.ts` builds JSON-LD (`Organization`, `WebSite`, `WebPage`, `BreadcrumbList`, `WebApplication` + `SoftwareApplication`, `FAQPage`, `HowTo`, `Article`/`TechArticle`, `ItemList`) that matches visible page content. Guides and the comparison page include answer-first copy, visible "Last updated" dates, FAQ blocks, and internal links; there are no ratings, reviews, or fabricated stats.
 - **Bundle splitting:** the DOCX converter (`docx`), `jszip`, KaTeX, and other heavy dependencies are dynamically imported only when needed.
 - **Logging and config:** application code logs through `src/utils/logger.ts` (silent in production builds). Environment access is centralized in `src/config/env.ts` and `src/config/site.ts`.
 - **Optional Firebase (Spark only):** disabled by default and lazily imported; the initial bundle contains no Firebase SDK code. Hosting is deploy-time config (`firebase.json`, `firestore.rules`). Analytics/Performance load only in production after explicit opt-in consent (default denied) and never receive document content or PII. If `VITE_FIREBASE_TEMPLATES_ENABLED=true`, the Templates dialog shows a read-only curated `publicTemplates` catalog from Firestore: `limit(24)`, `onSnapshot` only while the dialog is open, local cache-first rendering, Zod-validated documents, no client writes, and default-deny rules. Features depend on typed repository interfaces (`PublicTemplatesRepository`), never on Firebase SDKs directly. See [`SECURITY.md`](SECURITY.md).
@@ -278,6 +289,7 @@ Vitest with `happy-dom` and `fake-indexeddb` covers:
 - Markdown sanitization, math extraction, malformed math, and preview editing round-trips
 - autosave behavior, skeleton timing, delayed-flag timing, error boundaries, error mapping, formatting helpers, shortcut labels, and full DOM-level app flows (including slow-repository skeleton behavior)
 - Firebase config validation (disabled/missing/invalid/valid), lazy repository adapter (query scoping, cache, realtime updates, teardown, errors), public-template Zod validation, consent-gated telemetry activation, consent UI, and shared-template skeleton/error/live-update behavior
+- SEO route manifest integrity (unique canonical paths, title ≤ 60 chars, description ≤ 160 chars, valid dates) and JSON-LD builders (required types, visible FAQ/HowTo parity, breadcrumbs, no fake ratings/SearchAction/LocalBusiness)
 
 ### Real-browser E2E
 
@@ -345,7 +357,7 @@ Seed `publicTemplates` documents with the admin/console (or emulator REST/UI); t
 
 Deploy the contents of `dist/` to Netlify, Vercel, GitHub Pages, Cloudflare Pages, S3/CloudFront, Nginx, or any static host.
 
-- Configure an SPA fallback to `/index.html` for unknown paths (Firebase config and prerendered routes handle this out of the box).
+- Serve `404.html` with a real HTTP 404 status for unknown paths (Firebase config has no catch-all rewrite; Netlify/Vercel/Cloudflare Pages do this automatically). Do not add an SPA fallback to `/index.html` for unknown routes.
 - Set `VITE_SITE_URL` to your real production origin before building so canonical URLs, Open Graph tags, sitemap, robots, and JSON-LD point to the correct domain.
 - `public/_headers` is copied into the build output for hosts that support `_headers` files.
 
