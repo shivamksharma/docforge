@@ -49,8 +49,9 @@ Desktop.ini
 *.swo
 *~
 
-# Project docs / reports
+# Project docs / reports and local build/test tooling
 docs/
+scripts/
 
 # Runtime / temp
 pids/
