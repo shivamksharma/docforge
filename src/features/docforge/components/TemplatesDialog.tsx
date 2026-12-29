@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FilePlus2, FileText, RotateCcw, Save, Trash2 } from "lucide-react";
+import { FilePlus2, FileText, Globe, RotateCcw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -17,13 +17,28 @@ import {
   SKELETON_DELAY_MS,
 } from "@/config/constants";
 import { useDelayedFlag } from "@/hooks/useDelayedFlag";
+import { trackTelemetryEvent } from "@/services/telemetry";
 import { useDatabaseStatus } from "@/state/RepositoriesContext";
-import type { TemplateRecord } from "@/types/docforge";
+import type { PublicTemplateRecord, TemplateRecord } from "@/types/docforge";
 import { getUserErrorMessage } from "@/utils/errors";
 import { logger } from "@/utils/logger";
-import { useTemplates } from "../hooks/useDocForgeData";
+import { usePublicTemplates, useTemplates } from "../hooks/useDocForgeData";
 import { useDocxTemplateLibrary } from "../hooks/useDocxTemplateLibrary";
 import { DocxTemplateManager } from "./DocxTemplateManager";
+
+function publicTemplateToRecord(template: PublicTemplateRecord): TemplateRecord {
+  return {
+    id: `public:${template.id}`,
+    name: template.title,
+    kind: "markdown",
+    description: template.description,
+    category: template.category,
+    content: template.content,
+    sortOrder: template.sortOrder,
+    createdAt: 0,
+    updatedAt: template.updatedAt,
+  };
+}
 
 interface TemplatesDialogProps {
   open: boolean;
@@ -50,6 +65,7 @@ export function TemplatesDialog({
   const { repositories } = useDatabaseStatus();
   const { templates, isLoading, error, reload } =
     useTemplates(open);
+  const publicTemplates = usePublicTemplates(open);
   const docxLibrary = useDocxTemplateLibrary();
 
   const [name, setName] = useState("");
@@ -70,6 +86,14 @@ export function TemplatesDialog({
   );
   const showListSkeleton = useDelayedFlag(
     open && isLoading && documentTemplates.length === 0,
+    SKELETON_DELAY_MS
+  );
+  const showPublicSkeleton = useDelayedFlag(
+    open &&
+      publicTemplates.available &&
+      publicTemplates.isLoading &&
+      publicTemplates.templates.length === 0 &&
+      !publicTemplates.error,
     SKELETON_DELAY_MS
   );
 
@@ -144,6 +168,9 @@ export function TemplatesDialog({
     setApplyError(null);
     try {
       await onApplyTemplate(template);
+      trackTelemetryEvent("template_applied", {
+        source: template.id.startsWith("public:") ? "shared" : "local",
+      });
       onOpenChange(false);
     } catch (caught) {
       logger.error("Applying template failed", caught);
@@ -305,6 +332,115 @@ export function TemplatesDialog({
               </p>
             )}
           </section>
+
+          {publicTemplates.available && (
+            <section
+              className="template-section"
+              aria-labelledby="shared-templates-heading"
+            >
+              <h3 id="shared-templates-heading">Shared templates</h3>
+              {publicTemplates.error &&
+              publicTemplates.templates.length === 0 ? (
+                <div className="inline-error" role="alert">
+                  <span>
+                    Shared templates are unavailable right now. Your local
+                    templates still work.
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={publicTemplates.reload}
+                  >
+                    <RotateCcw size={13} /> Retry
+                  </Button>
+                </div>
+              ) : publicTemplates.isLoading &&
+                publicTemplates.templates.length === 0 ? (
+                showPublicSkeleton ? (
+                  <SkeletonRegion
+                    label="Loading shared templates"
+                    className="template-list"
+                  >
+                    {[0, 1, 2].map(index => (
+                      <div
+                        key={index}
+                        className="template-row template-row--skeleton"
+                      >
+                        <div className="template-row-body">
+                          <Skeleton className="skeleton-title-line" />
+                          <Skeleton className="skeleton-meta-line" />
+                        </div>
+                        <Skeleton className="skeleton-button" />
+                      </div>
+                    ))}
+                  </SkeletonRegion>
+                ) : (
+                  <div
+                    className="template-list-placeholder"
+                    aria-hidden="true"
+                  />
+                )
+              ) : publicTemplates.templates.length === 0 ? (
+                <div className="template-empty">
+                  <Globe size={18} />
+                  <p>No shared templates published yet.</p>
+                </div>
+              ) : (
+                <>
+                  {publicTemplates.error && (
+                    <div className="inline-error" role="status">
+                      <span>
+                        Couldn’t refresh shared templates. Showing cached
+                        copies.
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={publicTemplates.reload}
+                      >
+                        <RotateCcw size={13} /> Retry
+                      </Button>
+                    </div>
+                  )}
+                  <ul className="template-list" aria-label="Shared templates">
+                    {publicTemplates.templates.map(template => {
+                      const record = publicTemplateToRecord(template);
+                      const isApplying = applyingId === record.id;
+                      return (
+                        <li key={template.id} className="template-row">
+                          <div className="template-row-body">
+                            <div className="template-row-title">
+                              <strong>{template.title}</strong>
+                              <span className="chip">Shared</span>
+                            </div>
+                            {template.description && (
+                              <p>{template.description}</p>
+                            )}
+                          </div>
+                          <div className="template-row-actions">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={applyingId !== null}
+                              aria-busy={isApplying || undefined}
+                              aria-label={`Use template ${template.title}`}
+                              onClick={() => void handleApply(record)}
+                            >
+                              <FilePlus2 size={14} />
+                              {isApplying ? "Applying…" : "Use"}
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </section>
+          )}
 
           <section className="template-section" aria-labelledby="word-templates-heading">
             <h3 id="word-templates-heading">Word export styles (DOCX)</h3>

@@ -1,0 +1,52 @@
+rules_version = '2';
+
+// DocForge Firebase security rules (Spark plan, loginless, local-first).
+//
+// Data model in Firestore:
+//   publicTemplates/{templateId}  — curated, PUBLIC, READ-ONLY Markdown templates.
+//
+// Security model:
+// - User documents, version history, preferences, and personal templates are
+//   NEVER stored in Firestore; they stay in browser IndexedDB.
+// - The public template catalog is curated out-of-band (Firebase console or
+//   Admin SDK, which bypasses these client rules). No client write path exists.
+// - Public reads are scoped to the single exact `publicTemplates` collection.
+// - Every write is denied for all clients. Default deny for all other paths.
+// - App Check (reCAPTCHA v3) is supported for any future writable service and
+//   must be enforced in the Firebase console before enabling client writes.
+//
+// If a controlled client write path is ever added, it MUST:
+//   1. Enforce App Check for Firestore in the Firebase console.
+//   2. Validate exact fields, types, string sizes, numeric ranges, and enums,
+//      e.g.:
+//        request.resource.data.keys().hasOnly([
+//          'title', 'description', 'category', 'content', 'sortOrder', 'updatedAt'
+//        ]) &&
+//        request.resource.data.title is string &&
+//        request.resource.data.title.size() > 0 &&
+//        request.resource.data.title.size() <= 80 &&
+//        request.resource.data.description is string &&
+//        request.resource.data.description.size() <= 240 &&
+//        request.resource.data.category in ['starter', 'scientific', 'business', 'education'] &&
+//        request.resource.data.content is string &&
+//        request.resource.data.content.size() > 0 &&
+//        request.resource.data.content.size() <= 50000 &&
+//        request.resource.data.sortOrder is number &&
+//        request.resource.data.sortOrder >= 0 &&
+//        request.resource.data.sortOrder <= 9999
+//   3. Replace `allow write: if false` below with the validated rule.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Curated public template catalog: public read, NO client writes.
+    match /publicTemplates/{templateId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Default deny everything else (no user documents, PII, or stray paths).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

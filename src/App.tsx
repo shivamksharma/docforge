@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import {
+  TelemetryConsentBanner,
+} from "@/components/TelemetryConsent";
 import { Toaster } from "@/components/ui/sonner";
 import DocForgePage from "@/features/docforge/DocForgePage";
 import type { Repositories } from "@/services/repositories/types";
 import { RepositoriesProvider } from "@/state/RepositoriesContext";
+import { TelemetryConsentProvider } from "@/state/TelemetryConsentContext";
 import { ThemeProvider } from "@/state/ThemeContext";
 import { getSeoRoute, normalizePathname } from "@/config/seoRoutes";
 import { applySeo } from "@/seo/useSeo";
@@ -71,15 +75,18 @@ export default function App({ initialRepositories, initialPathname }: AppProps =
     <ErrorBoundary variant="page" area="DocForge">
       <RepositoriesProvider initialRepositories={initialRepositories}>
         <ThemeProvider defaultTheme="light" switchable>
-          <Toaster />
-          {pathname === "/" ? (
-            <>
-              <DocForgePage />
-              <HomeSeoSection />
-            </>
-          ) : (
-            <MarketingPage pathname={pathname} />
-          )}
+          <TelemetryConsentProvider>
+            <Toaster />
+            <TelemetryConsentBanner />
+            {pathname === "/" ? (
+              <>
+                <DocForgePage />
+                <HomeSeoSection />
+              </>
+            ) : (
+              <MarketingPage pathname={pathname} />
+            )}
+          </TelemetryConsentProvider>
         </ThemeProvider>
       </RepositoriesProvider>
     </ErrorBoundary>

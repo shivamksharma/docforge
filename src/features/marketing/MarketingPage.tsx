@@ -301,7 +301,10 @@ function PrivacyPage() {
         <p>DocForge does not require an account, does not require a backend for core editing/export, and does not upload your document content to a server as part of normal use.</p>
       </AnswerBlock>
       <AnswerBlock title="Optional analytics">
-        <p>If the site owner enables analytics (such as Microsoft Clarity or Google Analytics) via environment configuration, those scripts load only in production builds and only when explicitly configured. In the default open-source/local setup, analytics are disabled.</p>
+        <p>If the site owner enables analytics (such as Microsoft Clarity, Google Analytics, or Firebase Analytics) via environment configuration, those scripts load only in production builds and only when explicitly configured. Firebase Analytics and Performance Monitoring stay off until you opt in, and they never receive document content or personal information. In the default open-source/local setup, analytics are disabled.</p>
+      </AnswerBlock>
+      <AnswerBlock title="Optional shared templates">
+        <p>If enabled by the site owner, DocForge can show a read-only catalog of curated Markdown templates loaded from Firebase Firestore. Only those public templates are fetched; your own documents, history, and personal templates remain in this browser. No account is required and no client writes are allowed.</p>
       </AnswerBlock>
       <AnswerBlock title="Your control">
         <p>You can clear your browser storage to remove local documents. Because data is local-first, clearing browser data removes locally stored DocForge content from that browser.</p>

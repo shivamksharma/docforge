@@ -66,7 +66,7 @@ DocForge is a local-first document workbench for technical writing and AI-genera
 | Storage            | IndexedDB (Dexie 4), Zod runtime validation                                 |
 | Documents and math | `docx`, `marked`, `katex`, `jszip`                                          |
 | Quality            | ESLint 9, Prettier 3, Vitest 4 + `happy-dom`, `puppeteer-core`              |
-| Optional services  | Firebase web SDK (disabled by default), analytics/SEO configuration         |
+| Optional services  | Firebase Hosting, consent-gated Analytics/Performance, read-only public templates (all disabled by default), SEO configuration |
 
 ## Quick Start
 
@@ -126,9 +126,15 @@ Only `VITE_*` variables are exposed to client code and bundled into production o
 | `VITE_ENABLE_ANALYTICS`            | `false`                | Master opt-in for production analytics                        |
 | `VITE_CLARITY_PROJECT_ID`          | —                      | Microsoft Clarity project ID                                  |
 | `VITE_GA_MEASUREMENT_ID`           | —                      | Optional GA4 measurement ID (`G-XXXXXXXXXX`)                  |
-| `VITE_FIREBASE_ENABLED`            | `false`                | Enable optional Firebase integration                          |
+| `VITE_FIREBASE_ENABLED`            | `false`                | Master switch for optional Firebase runtime services          |
+| `VITE_FIREBASE_ANALYTICS_ENABLED`  | `false`                | Optional Firebase Analytics (prod-only, opt-in consent)       |
+| `VITE_FIREBASE_PERFORMANCE_ENABLED`| `false`                | Optional Performance Monitoring (prod-only, opt-in consent)   |
+| `VITE_FIREBASE_TEMPLATES_ENABLED`  | `false`                | Optional read-only public template catalog (Firestore)        |
+| `VITE_FIREBASE_APPCHECK_SITE_KEY`  | —                      | Optional App Check reCAPTCHA v3 site key                      |
+| `VITE_FIREBASE_USE_EMULATORS`      | `false`                | Point Firestore at the local emulator (127.0.0.1:8080)        |
+| `VITE_FIREBASE_HOSTING_ENABLED`    | `false`                | Deploy-time gate for `npm run deploy:hosting`                 |
 
-Additional `VITE_FIREBASE_*` variables for optional Firebase services (analytics, performance, App Check, emulators) are documented in [`.env.example`](.env.example). All Firebase and analytics features are disabled by default.
+Public Firebase web config variables (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MEASUREMENT_ID`) are documented in [`.env.example`](.env.example). Supply them via `.env.local` or deployment env — never hardcode config or secrets in source. All Firebase and analytics features are disabled by default; core editing/export works with no Firebase config or network.
 
 ## Keyboard Shortcuts
 
@@ -153,6 +159,9 @@ Shortcuts are ignored while a dialog or drawer is open.
 | `npm run test:watch`    | Run Vitest in watch mode                                      |
 | `npm run test:e2e`      | Build, then run real-browser E2E flows in Chromium            |
 | `npm run test:contrast` | Build, then run the WCAG 2.1 AA contrast audit in both themes |
+| `npm run verify:bundle` | Assert Firebase SDK code is not in the initial bundle         |
+| `npm run firebase:emulators` | Start the Firestore emulator for local template work    |
+| `npm run deploy:hosting`| Build and deploy `dist/` to Firebase Hosting (opt-in)         |
 | `npm run format`        | Format source files with Prettier                             |
 | `npm run format:check`  | Check formatting with Prettier                                |
 
@@ -198,7 +207,7 @@ src/
     breakpoints.ts       # Responsive media query constants
     constants.ts         # Limits, storage keys, autosave/skeleton timings
     env.ts               # App identity environment configuration
-    firebase.ts          # Optional Firebase initialization
+    firebase.ts          # Optional Firebase config validation + service flags
     seoRoutes.ts         # Marketing/SEO route definitions and metadata
     site.ts              # Site/SEO/analytics configuration
     templates.ts         # Built-in template registry
@@ -225,10 +234,12 @@ src/
     migrations.ts        # Legacy localStorage migration and template seeding
     realtime.ts          # BroadcastChannel + storage-event sync bus
     repositoryService.ts # Repository wiring and bootstrap
+    publicTemplatesService.ts # Optional public template adapter selection
     repositories/        # Typed repository interfaces and IndexedDB implementations
     validation.ts        # Zod schemas and repair/normalization helpers
+    telemetry.ts         # Consent-gated, prod-only telemetry facade
     docxExport.ts        # DOCX template parsing, validation, and export/download
-    firebase/            # Optional Firebase integration
+    firebase/            # Lazy Firebase bootstrap, telemetry, read-only templates
   state/
     RepositoriesContext.tsx # Database bootstrap status and repository injection
     ThemeContext.tsx     # Theme state, persistence, cross-tab sync, rollback
@@ -249,6 +260,7 @@ src/
 - **Routing and SEO:** `src/features/marketing/MarketingPage.tsx` serves the `/features/`, `/templates/`, `/guides/...`, `/faq/`, `/about/`, and `/privacy/` routes. `App.tsx` handles client-side link navigation; `scripts/prerender.mjs` emits static HTML for each route and `404.html`, while `generate-seo-files.mjs` writes `robots.txt`, `sitemap.xml`, and `llms.txt` using `VITE_SITE_URL`.
 - **Bundle splitting:** the DOCX converter (`docx`), `jszip`, KaTeX, and other heavy dependencies are dynamically imported only when needed.
 - **Logging and config:** application code logs through `src/utils/logger.ts` (silent in production builds). Environment access is centralized in `src/config/env.ts` and `src/config/site.ts`.
+- **Optional Firebase (Spark only):** disabled by default and lazily imported; the initial bundle contains no Firebase SDK code. Hosting is deploy-time config (`firebase.json`, `firestore.rules`). Analytics/Performance load only in production after explicit opt-in consent (default denied) and never receive document content or PII. If `VITE_FIREBASE_TEMPLATES_ENABLED=true`, the Templates dialog shows a read-only curated `publicTemplates` catalog from Firestore: `limit(24)`, `onSnapshot` only while the dialog is open, local cache-first rendering, Zod-validated documents, no client writes, and default-deny rules. Features depend on typed repository interfaces (`PublicTemplatesRepository`), never on Firebase SDKs directly. See [`SECURITY.md`](SECURITY.md).
 
 ## Testing and Audits
 
@@ -265,6 +277,7 @@ Vitest with `happy-dom` and `fake-indexeddb` covers:
 - DOCX XML generation (tables, merged cells, nested lists, OMML math, template fonts), filename normalization, and template parsing/zip-safety limits
 - Markdown sanitization, math extraction, malformed math, and preview editing round-trips
 - autosave behavior, skeleton timing, delayed-flag timing, error boundaries, error mapping, formatting helpers, shortcut labels, and full DOM-level app flows (including slow-repository skeleton behavior)
+- Firebase config validation (disabled/missing/invalid/valid), lazy repository adapter (query scoping, cache, realtime updates, teardown, errors), public-template Zod validation, consent-gated telemetry activation, consent UI, and shared-template skeleton/error/live-update behavior
 
 ### Real-browser E2E
 
@@ -296,14 +309,37 @@ Runs layout, overflow, hit-target, and accessibility probes across desktop, mobi
 
 `npm run build` outputs a static site to `dist/`. No server runtime is required — all processing happens in the browser (IndexedDB for persistence, Clipboard API for copying, and the browser print dialog for PDF export).
 
-### Firebase Hosting (included configuration)
+### Firebase Hosting (optional, included configuration)
 
-`firebase.json` is configured for Firebase Hosting with `dist` as the public directory, clean URLs, trailing slashes, cache headers, security headers, and SPA rewrites. Update `.firebaserc` with your Firebase project ID, then deploy:
+`firebase.json` is configured for Firebase Hosting with `dist` as the public directory, clean URLs, trailing slashes, cache headers, security headers, and SPA rewrites. `.firebaserc` targets `docforge-55b95` (change it for your own fork/project). Hosting is optional — generic static hosts still work.
 
 ```bash
-npm run build
-npx firebase-tools deploy --only hosting
+# 1. One-time CLI auth (skip in CI where FIREBASE_TOKEN is set)
+npx firebase-tools login
+
+# 2. Deploy security rules + indexes if you enable the public template catalog
+npx firebase-tools deploy --only firestore:rules,firestore:indexes
+
+# 3. Build + deploy Hosting (requires VITE_FIREBASE_HOSTING_ENABLED=true)
+VITE_FIREBASE_HOSTING_ENABLED=true npm run deploy:hosting
 ```
+
+Deep links and unknown paths rewrite to `/index.html` (or prerendered static HTML), and assets get immutable cache headers. To use a custom domain, open Firebase console → Hosting → Add custom domain, follow the DNS instructions, and Firebase provisions managed SSL automatically. Enable App Check enforcement in the Firebase console for Firestore before ever adding a client write path.
+
+### Local Firebase Emulator
+
+```bash
+# Start Firestore emulator (rules from firestore.rules, project docforge-55b95)
+npx firebase-tools emulators:start --only firestore
+
+# In .env.local:
+# VITE_FIREBASE_ENABLED=true
+# VITE_FIREBASE_TEMPLATES_ENABLED=true
+# VITE_FIREBASE_USE_EMULATORS=true
+# ...plus the public web config values
+```
+
+Seed `publicTemplates` documents with the admin/console (or emulator REST/UI); the client only reads them. If your Java runtime is older than 21, use `npx firebase-tools@13.35.1` for local emulator runs.
 
 ### Generic static hosting
 
@@ -319,7 +355,8 @@ Deploy the contents of `dist/` to Netlify, Vercel, GitHub Pages, Cloudflare Page
 - **No uploads for core flows:** Markdown, math, DOCX generation, and PDF printing run in the browser.
 - **Safe preview:** Markdown preview escapes raw HTML, rejects unsafe link/image protocols (`javascript:`, `data:`, `vbscript:`), and shows malformed math as explicit errors.
 - **DOCX template validation:** uploads are size/type checked and inspected with ZIP entry, compression-ratio, and expanded-size limits before parsing. Only validated metadata (name, default font, filename, size) is stored.
-- **Optional services off by default:** Firebase and analytics require explicit opt-in environment flags; analytics only load in production builds when enabled with an ID.
+- **Optional services off by default:** Firebase and analytics require explicit opt-in environment flags; Firebase SDK modules are dynamically imported and are never in the initial bundle. Analytics/Performance load only in production builds, only after explicit user consent (default denied), and never receive document content or PII.
+- **Loginless security model:** no auth and no client writes to Firebase. `firestore.rules` allows public reads only on the exact `publicTemplates` collection, denies all writes, and default-denies every other path. Client Zod validation rejects malformed remote template documents and cache entries. See [`SECURITY.md`](SECURITY.md) for the full rationale and quota analysis.
 
 ## Contributing
 

@@ -17,6 +17,9 @@
     "test:watch": "vitest",
     "test:e2e": "npm run build && node scripts/e2e.mjs",
     "test:contrast": "npm run build && node scripts/contrast-audit.mjs",
+    "verify:bundle": "node scripts/verify-firebase-bundle.mjs",
+    "firebase:emulators": "npx firebase-tools emulators:start --only firestore",
+    "deploy:hosting": "npm run build && node scripts/deploy-hosting.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -28,6 +31,7 @@
     "clsx": "^2.1.1",
     "dexie": "^4.4.7",
     "docx": "^9.7.1",
+    "firebase": "^13.5.1",
     "jszip": "^3.10.1",
     "katex": "^0.18.7",
     "lucide-react": "^0.453.0",

@@ -7,6 +7,7 @@ import type {
   EnsureDocumentResult,
   PreferenceKey,
   PreferenceValues,
+  PublicTemplatesSnapshot,
   SaveDocxTemplateInput,
   TemplateRecord,
 } from "@/types/docforge";
@@ -105,8 +106,21 @@ export interface PreferencesRepository {
   ): Promise<void>;
 }
 
+/**
+ * Optional read-only public template catalog. Implementations may be backed by
+ * Firebase Firestore (when configured) or a disabled no-op adapter; feature
+ * code depends only on this interface and never imports Firebase SDKs.
+ */
+export interface PublicTemplatesRepository {
+  readonly mode: "disabled" | "firebase";
+  observePublicTemplates(
+    handlers: ObserveHandlers<PublicTemplatesSnapshot>
+  ): Unsubscribe;
+}
+
 export interface Repositories {
   documents: DocumentRepository;
   templates: TemplateRepository;
   preferences: PreferencesRepository;
+  publicTemplates: PublicTemplatesRepository;
 }

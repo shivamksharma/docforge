@@ -54,6 +54,29 @@ export interface TemplateRecord {
   updatedAt: number;
 }
 
+export type PublicTemplateCategory =
+  | "starter"
+  | "scientific"
+  | "business"
+  | "education";
+
+/** Read-only curated template published in the optional Firebase catalog. */
+export interface PublicTemplateRecord {
+  id: string;
+  title: string;
+  description: string;
+  category: PublicTemplateCategory;
+  content: string;
+  sortOrder: number;
+  updatedAt: number;
+}
+
+export interface PublicTemplatesSnapshot {
+  templates: PublicTemplateRecord[];
+  source: "cache" | "server";
+  updatedAt: number;
+}
+
 export interface PreferenceRecord {
   key: string;
   value: unknown;

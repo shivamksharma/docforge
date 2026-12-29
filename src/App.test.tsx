@@ -1479,6 +1479,7 @@ describe("DocForge app end-to-end flows", () => {
             )
           )(key, handlers),
       },
+      publicTemplates: repositories.publicTemplates,
     };
 
     await mountApp(slowRepositories);

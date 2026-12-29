@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
   DEFAULT_DOCUMENT_TITLE,
+  MAX_PUBLIC_TEMPLATE_CONTENT_LENGTH,
+  MAX_PUBLIC_TEMPLATE_DESCRIPTION_LENGTH,
+  MAX_PUBLIC_TEMPLATE_TITLE_LENGTH,
   MAX_TITLE_LENGTH,
   MAX_TEMPLATE_NAME_LENGTH,
 } from "@/config/constants";
@@ -9,6 +12,8 @@ import type {
   DocumentVersion,
   DocxTemplateMetadata,
   PreferenceValues,
+  PublicTemplateCategory,
+  PublicTemplateRecord,
   TemplateRecord,
   VersionReason,
 } from "@/types/docforge";
@@ -73,6 +78,106 @@ export const saveDocxTemplateInputSchema = z.object({
 
 export const legacyHistorySchema = z.array(z.string());
 export const legacyTemplatesSchema = z.record(z.string(), z.string());
+
+export const publicTemplateCategorySchema = z.enum([
+  "starter",
+  "scientific",
+  "business",
+  "education",
+]);
+
+const publicTemplateIdSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/, "Template id contains unsupported characters");
+
+// eslint-disable-next-line no-control-regex -- rejecting control characters is the goal
+const SINGLE_LINE_CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+// Allow tab/newline/carriage return in Markdown content; reject other controls.
+// eslint-disable-next-line no-control-regex -- rejecting control characters is the goal
+const MULTILINE_CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+const rawPublicTemplateSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_PUBLIC_TEMPLATE_TITLE_LENGTH)
+    .refine(value => !SINGLE_LINE_CONTROL_CHARS.test(value), {
+      message: "Title contains invalid control characters",
+    }),
+  description: z
+    .string()
+    .trim()
+    .max(MAX_PUBLIC_TEMPLATE_DESCRIPTION_LENGTH)
+    .refine(value => !SINGLE_LINE_CONTROL_CHARS.test(value), {
+      message: "Description contains invalid control characters",
+    })
+    .optional(),
+  category: publicTemplateCategorySchema,
+  content: z
+    .string()
+    .min(1)
+    .max(MAX_PUBLIC_TEMPLATE_CONTENT_LENGTH)
+    .refine(value => !MULTILINE_CONTROL_CHARS.test(value), {
+      message: "Content contains invalid control characters",
+    }),
+  sortOrder: z.number().finite().min(0).max(9999).optional(),
+  updatedAt: z.unknown().optional(),
+});
+
+function parseUpdatedAtMillis(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+    return Math.floor(value);
+  }
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  }
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (typeof record.toMillis === "function") {
+      try {
+        const result = (record.toMillis as () => unknown)();
+        if (typeof result === "number" && Number.isFinite(result) && result >= 0) {
+          return Math.floor(result);
+        }
+      } catch {
+        return 0;
+      }
+    }
+    const seconds = record.seconds;
+    if (typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0) {
+      return Math.floor(seconds * 1000);
+    }
+  }
+  return 0;
+}
+
+/**
+ * Validates a public template document read from Firestore (or its local
+ * cache). Invalid documents are dropped instead of reaching the UI.
+ */
+export function parsePublicTemplateRecord(
+  id: unknown,
+  raw: unknown
+): PublicTemplateRecord | null {
+  const parsedId = publicTemplateIdSchema.safeParse(id);
+  if (!parsedId.success) return null;
+  const parsed = rawPublicTemplateSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const { data } = parsed;
+  return {
+    id: parsedId.data,
+    title: data.title,
+    description: data.description ?? "",
+    category: data.category as PublicTemplateCategory,
+    content: data.content,
+    sortOrder: data.sortOrder ?? 0,
+    updatedAt: parseUpdatedAtMillis(data.updatedAt),
+  };
+}
 
 export class ValidationError extends AppError {
   constructor(userMessage: string, options?: { cause?: unknown }) {

@@ -1,6 +1,7 @@
 import { createDocForgeDatabase, type DocForgeDatabase } from "@/services/db";
 import { runDatabaseMigrations } from "@/services/migrations";
 import { resetRealtimeForTests } from "@/services/realtime";
+import { createPublicTemplatesRepository } from "@/services/publicTemplatesService";
 import { createDocumentRepository } from "@/services/repositories/documentRepository";
 import { createPreferencesRepository } from "@/services/repositories/preferencesRepository";
 import { createTemplateRepository } from "@/services/repositories/templateRepository";
@@ -12,6 +13,7 @@ export function createRepositories(db: DocForgeDatabase): Repositories {
     documents: createDocumentRepository(db),
     templates: createTemplateRepository(db),
     preferences: createPreferencesRepository(db),
+    publicTemplates: createPublicTemplatesRepository(),
   };
 }
 

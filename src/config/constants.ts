@@ -29,8 +29,17 @@ export const MAX_DOCX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024; // 50 MB
 export const MAX_STYLES_XML_BYTES = 2 * 1024 * 1024; // 2 MB
 export const MAX_ZIP_COMPRESSION_RATIO = 200;
 
+/** Firebase public template catalog (read-only, Spark quota-scoped). */
+export const PUBLIC_TEMPLATE_LIMIT = 24;
+export const MAX_PUBLIC_TEMPLATE_TITLE_LENGTH = 80;
+export const MAX_PUBLIC_TEMPLATE_DESCRIPTION_LENGTH = 240;
+export const MAX_PUBLIC_TEMPLATE_CONTENT_LENGTH = 50_000;
+export const PUBLIC_TEMPLATES_COLLECTION = "publicTemplates";
+
 /** localStorage key holding the pre-paint theme mirror. */
 export const THEME_MIRROR_KEY = "theme";
 /** Thin localStorage flag recording that legacy storage was migrated. */
 export const STORAGE_VERSION_KEY_SUFFIX = ":storage-version";
 export const STORAGE_VERSION = "2";
+/** localStorage key suffix for the opt-in analytics/performance consent choice. */
+export const TELEMETRY_CONSENT_KEY_SUFFIX = ":telemetry-consent";

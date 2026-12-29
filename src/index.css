@@ -3265,3 +3265,65 @@ select:focus-visible,
     color: var(--foreground);
   }
 }
+
+/* ==========================================================================
+   Optional telemetry consent (production-only opt-in; never a full-screen modal)
+   ========================================================================== */
+.telemetry-consent {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: min(720px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.telemetry-consent p {
+  margin: 0;
+  flex: 1 1 280px;
+}
+.telemetry-consent > svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.telemetry-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.telemetry-consent-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+}
+.telemetry-consent-toggle:hover {
+  color: var(--foreground);
+}
+.telemetry-consent-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media print {
+  .telemetry-consent {
+    display: none !important;
+  }
+}

@@ -6,7 +6,8 @@ export type RealtimeEntity =
   | "documents"
   | "documentVersions"
   | "templates"
-  | "preferences";
+  | "preferences"
+  | "publicTemplates";
 
 export interface RealtimeMessage {
   entity: RealtimeEntity;
@@ -40,7 +41,8 @@ export function parseRealtimeMessage(value: unknown): RealtimeMessage | null {
     entity !== "documents" &&
     entity !== "documentVersions" &&
     entity !== "templates" &&
-    entity !== "preferences"
+    entity !== "preferences" &&
+    entity !== "publicTemplates"
   ) {
     return null;
   }

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { exportMarkdownToDocx } from "@/services/docxExport";
+import { startTelemetryTrace, trackTelemetryEvent } from "@/services/telemetry";
 import type { CodeTheme, DocxTemplateStyle } from "@/types/docforge";
 import { getUserErrorMessage } from "@/utils/errors";
 import { logger } from "@/utils/logger";
@@ -51,6 +52,7 @@ export function useDocxExport({
     if (isExporting) return false;
     setIsExporting(true);
     setExportError(null);
+    const stopTrace = startTelemetryTrace("docx_export");
     try {
       await exportMarkdownToDocx({
         markdown: content,
@@ -59,9 +61,11 @@ export function useDocxExport({
         filename,
       });
       toast.success("DOCX downloaded");
+      trackTelemetryEvent("docx_export_completed");
       return true;
     } catch (caught) {
       logger.error("DOCX export failed", caught);
+      trackTelemetryEvent("docx_export_failed");
       setExportError(
         getUserErrorMessage(
           caught,
@@ -70,6 +74,7 @@ export function useDocxExport({
       );
       return false;
     } finally {
+      stopTrace();
       setIsExporting(false);
     }
   }, [content, codeTheme, templateStyle, filename, isExporting]);

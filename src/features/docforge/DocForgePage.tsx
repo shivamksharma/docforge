@@ -9,6 +9,7 @@ import {
 import { AlertTriangle, BookOpen, Check, PenLine } from "lucide-react";
 import { toast } from "sonner";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import { TelemetryConsentButton } from "@/components/TelemetryConsent";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
@@ -25,6 +26,7 @@ import { useDelayedFlag } from "@/hooks/useDelayedFlag";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePrintMode } from "@/hooks/usePrintMode";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
+import { trackTelemetryEvent } from "@/services/telemetry";
 import { useDatabaseStatus } from "@/state/RepositoriesContext";
 import type {
   CodeTheme,
@@ -307,6 +309,7 @@ export default function DocForgePage() {
               : "New document created"
           );
         }
+        trackTelemetryEvent("document_created", { source });
       } catch (error) {
         logger.error("Could not create a document", error);
         toast.error(
@@ -601,6 +604,7 @@ export default function DocForgePage() {
     setCompatibilityOpen(false);
     printPendingRef.current = true;
     setPrintNonce(value => value + 1);
+    trackTelemetryEvent("pdf_export_requested");
   }, [isDocReady, getLatestContent]);
 
   useEffect(() => {
@@ -982,6 +986,7 @@ export default function DocForgePage() {
               </span>
               <span className="footer-rule" />
               <span>Tip: paste first, style second.</span>
+              <TelemetryConsentButton />
             </footer>
           </>
         )}

@@ -7,6 +7,7 @@ import type {
   DocumentVersion,
   PreferenceKey,
   PreferenceValues,
+  PublicTemplatesSnapshot,
   TemplateRecord,
 } from "@/types/docforge";
 import { logger } from "@/utils/logger";
@@ -80,6 +81,34 @@ export function useTemplates(enabled = true) {
     templates: query.data,
     error: query.error,
     isLoading: enabled && (status !== "ready" || query.isLoading),
+    reload: query.reload,
+  };
+}
+
+/**
+ * Optional read-only public template catalog (Firebase-backed when enabled).
+ * The adapter emits cached data first, then live server updates via onSnapshot.
+ */
+export function usePublicTemplates(enabled = true) {
+  const { repositories, status } = useDatabaseStatus();
+  const repo = repositories?.publicTemplates ?? null;
+  const available = repo?.mode === "firebase";
+  const subscribe = useMemo<RepoSubscribe<PublicTemplatesSnapshot> | null>(() => {
+    if (!repo || repo.mode === "disabled") return null;
+    return handlers => repo.observePublicTemplates(handlers);
+  }, [repo]);
+  const query = useRepoQuery(
+    subscribe,
+    enabled && status === "ready" && available
+  );
+  return {
+    available,
+    snapshot: query.data,
+    templates: query.data?.templates ?? [],
+    fromCache: query.data?.source === "cache",
+    error: query.error,
+    isLoading:
+      enabled && status === "ready" && available && query.isLoading,
     reload: query.reload,
   };
 }
