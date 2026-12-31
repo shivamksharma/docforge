@@ -355,13 +355,13 @@ Seed `publicTemplates` documents with the admin/console (or emulator REST/UI); t
 
 ### Vercel (included configuration)
 
-`vercel.json` configures the Vite framework preset, `outputDirectory: "dist"`, `buildCommand: "npm run build"`, and an install command that downloads Chromium for the prerender step:
+`vercel.json` configures the Vite framework preset, `outputDirectory: "dist"`, `buildCommand: "npm run build"`, and an install command that installs Chromium’s shared libraries (Vercel’s build image is Amazon Linux 2023, so it uses `dnf`, not `apt-get`/Playwright `--with-deps`) and downloads Chromium for the prerender step:
 
 ```bash
-npm install && npx playwright install chromium
+dnf install -y nss nspr atk at-spi2-atk at-spi2-core cups-libs dbus-libs libdrm mesa-libgbm glib2 pango cairo alsa-lib libX11 libxcb libXcomposite libXdamage libXext libXfixes libXrandr libxkbcommon fontconfig dejavu-sans-fonts && npm install && npx playwright install chromium
 ```
 
-The repo must keep `scripts/` and `playwright` (devDependency) tracked, because `npm run build` runs `scripts/generate-seo-files.mjs` and `scripts/prerender.mjs` (Puppeteer/Playwright Chromium renders the static routes). `docs/` remains gitignored/local. Set the `VITE_*` environment variables from `.env.example` in Vercel Project Settings → Environment Variables (at minimum `VITE_SITE_URL`; verification/analytics IDs as needed). If Chromium fails to launch due to missing system libraries, change the install command to `npm install && npx playwright install --with-deps chromium`.
+The repo must keep `scripts/` and `playwright` (devDependency) tracked, because `npm run build` runs `scripts/generate-seo-files.mjs` and `scripts/prerender.mjs` (Puppeteer/Playwright Chromium renders the static routes). `docs/` remains gitignored/local. Set the `VITE_*` environment variables from `.env.example` in Vercel Project Settings → Environment Variables (at minimum `VITE_SITE_URL`; verification/analytics IDs as needed).
 
 ### Generic static hosting
 
