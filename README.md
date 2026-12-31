@@ -323,7 +323,7 @@ Runs layout, overflow, hit-target, and accessibility probes across desktop, mobi
 
 ### Firebase Hosting (optional, included configuration)
 
-`firebase.json` is configured for Firebase Hosting with `dist` as the public directory, clean URLs, trailing slashes, cache headers, security headers, and SPA rewrites. `.firebaserc` targets `docforge-55b95` (change it for your own fork/project). Hosting is optional — generic static hosts still work.
+`firebase.json` is configured for Firebase Hosting with `dist` as the public directory, clean URLs, trailing slashes, cache headers, security headers, prerendered route directories, and `404.html` handling. `.firebaserc` targets `docforge-55b95` (change it for your own fork/project). Hosting is optional — generic static hosts still work.
 
 ```bash
 # 1. One-time CLI auth (skip in CI where FIREBASE_TOKEN is set)
@@ -353,9 +353,19 @@ npx firebase-tools emulators:start --only firestore
 
 Seed `publicTemplates` documents with the admin/console (or emulator REST/UI); the client only reads them. If your Java runtime is older than 21, use `npx firebase-tools@13.35.1` for local emulator runs.
 
+### Vercel (included configuration)
+
+`vercel.json` configures the Vite framework preset, `outputDirectory: "dist"`, `buildCommand: "npm run build"`, and an install command that downloads Chromium for the prerender step:
+
+```bash
+npm install && npx playwright install chromium
+```
+
+The repo must keep `scripts/` and `playwright` (devDependency) tracked, because `npm run build` runs `scripts/generate-seo-files.mjs` and `scripts/prerender.mjs` (Puppeteer/Playwright Chromium renders the static routes). `docs/` remains gitignored/local. Set the `VITE_*` environment variables from `.env.example` in Vercel Project Settings → Environment Variables (at minimum `VITE_SITE_URL`; verification/analytics IDs as needed). If Chromium fails to launch due to missing system libraries, change the install command to `npm install && npx playwright install --with-deps chromium`.
+
 ### Generic static hosting
 
-Deploy the contents of `dist/` to Netlify, Vercel, GitHub Pages, Cloudflare Pages, S3/CloudFront, Nginx, or any static host.
+Deploy the contents of `dist/` to Netlify, Vercel, GitHub Pages, Cloudflare Pages, S3/CloudFront, Nginx, or any static host. On GitHub-connected hosts the build requires the tracked `scripts/` directory and Chromium for prerendering.
 
 - Serve `404.html` with a real HTTP 404 status for unknown paths (Firebase config has no catch-all rewrite; Netlify/Vercel/Cloudflare Pages do this automatically). Do not add an SPA fallback to `/index.html` for unknown routes.
 - Set `VITE_SITE_URL` to your real production origin before building so canonical URLs, Open Graph tags, sitemap, robots, and JSON-LD point to the correct domain.
